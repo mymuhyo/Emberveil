@@ -52,7 +52,7 @@ namespace Emberveil
         public System.Action PausePressed;
 
         // Lets automated checks drive the hero the same way a thumb does.
-        public Vector2? StickOverride;
+        [System.NonSerialized] public Vector2? StickOverride;
 
         // ---- Building ----------------------------------------------------------------------
 
