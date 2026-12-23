@@ -1,0 +1,142 @@
+Shader "Emberveil/Stylized"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap("Base Map", 2D) = "white" {}
+        [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
+        [HDR] _Emission("Emission", Color) = (0,0,0,0)
+        _TeamColor("Team Rim (a = strength)", Color) = (0,0,0,0)
+        _Flash("Hit Flash (a = amount)", Color) = (1,1,1,0)
+        _Rim("Rim Strength", Range(0,2)) = 0.6
+        _Dissolve("Dissolve", Range(0,1)) = 0
+        _Wind("Wind Sway", Range(0,1)) = 0
+        [Toggle(_VERTEX_TINT)] _VertexTint("Multiply Vertex Colour", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
+
+        HLSLINCLUDE
+        #include "EmberveilLighting.hlsl"
+
+        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
+            half4 _BaseColor, _Emission, _TeamColor, _Flash;
+            half _Rim, _Dissolve, _Wind, _VertexTint;
+        CBUFFER_END
+
+        float3 Sway(float3 positionWS, float heightOS)
+        {
+            float t = _Time.y * 1.6 + positionWS.x * 0.35 + positionWS.z * 0.27;
+            float amount = _Wind * heightOS * heightOS * 0.02;
+            positionWS.xz += float2(sin(t), cos(t * 0.8)) * amount;
+            return positionWS;
+        }
+
+        void ClipDissolve(float3 positionWS)
+        {
+            if (_Dissolve > 0.001) clip(EvNoise(positionWS.xz * 5.0 + positionWS.y * 4.0) - _Dissolve);
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "Forward"
+            Tags { "LightMode"="UniversalForward" }
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma shader_feature_local_vertex _VERTEX_TINT
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM
+            #pragma multi_compile_instancing
+
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; half3 normalWS : TEXCOORD2; half3 tint : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID };
+
+            Varyings Vert(Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                o.positionWS = Sway(TransformObjectToWorld(v.positionOS.xyz), max(0, v.positionOS.y));
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                #ifdef _VERTEX_TINT
+                o.tint = v.color.rgb;
+                #else
+                o.tint = 1;
+                #endif
+                return o;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                ClipDissolve(i.positionWS);
+                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb * i.tint;
+                half3 normal = normalize(i.normalWS);
+                half3 color = StylizedLight(albedo, i.positionWS, normal, _Rim);
+
+                half edge = 1.0h - saturate(dot(GetWorldSpaceNormalizeViewDir(i.positionWS), normal));
+                color += _TeamColor.rgb * _TeamColor.a * edge * edge;
+                color += _Emission.rgb;
+                color = lerp(color, _Flash.rgb, _Flash.a);
+                if (_Dissolve > 0.001)
+                    color += half3(3.0h, 1.3h, 0.4h) * step(EvNoise(i.positionWS.xz * 5.0 + i.positionWS.y * 4.0), _Dissolve + 0.07);
+                return half4(ApplyHaze(color, i.positionWS), 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            float3 _LightDirection;
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+            Varyings Vert(Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                o.positionWS = Sway(TransformObjectToWorld(v.positionOS.xyz), max(0, v.positionOS.y));
+                float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(o.positionWS, normalWS, _LightDirection)));
+                return o;
+            }
+            half4 Frag(Varyings i) : SV_Target { ClipDissolve(i.positionWS); return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On ColorMask R
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+            Varyings Vert(Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                o.positionWS = Sway(TransformObjectToWorld(v.positionOS.xyz), max(0, v.positionOS.y));
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                return o;
+            }
+            half4 Frag(Varyings i) : SV_Target { ClipDissolve(i.positionWS); return i.positionCS.z; }
+            ENDHLSL
+        }
+    }
+}

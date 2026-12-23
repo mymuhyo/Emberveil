@@ -1,7 +1,7 @@
 {
   "name": "Emberveil.Editor",
   "rootNamespace": "Emberveil.EditorTools",
-  "references": [],
+  "references": ["Emberveil.Sim", "Emberveil.Game", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Editor", "Unity.TextMeshPro", "UnityEngine.UI"],
   "includePlatforms": ["Editor"],
   "autoReferenced": true
 }

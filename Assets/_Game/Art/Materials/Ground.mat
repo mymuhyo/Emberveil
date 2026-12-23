@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Ground
+  m_Shader: {fileID: 4800000, guid: 090f60d24af4a15f1a22cd99dc061a4c, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats: []
+    m_Colors:
+    - _Cliff: {r: 0.41960785, g: 0.3529412, b: 0.49411765, a: 1}
+    - _CliffDeep: {r: 0.22745098, g: 0.19215687, b: 0.34117648, a: 1}
+    - _Grass: {r: 0.43529412, g: 0.65882355, b: 0.3529412, a: 1}
+    - _GrassDeep: {r: 0.24705882, g: 0.47843137, b: 0.36078432, a: 1}
+    - _Path: {r: 0.8509804, g: 0.7254902, b: 0.5411765, a: 1}
+    - _PathEdge: {r: 0.6901961, g: 0.5411765, b: 0.38431373, a: 1}
+    - _Plaza: {r: 0.7882353, g: 0.73333335, b: 0.8156863, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

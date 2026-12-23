@@ -1,0 +1,6 @@
+{
+  "name": "Emberveil.Game",
+  "rootNamespace": "Emberveil",
+  "references": ["Emberveil.Sim", "Unity.InputSystem", "UnityEngine.UI", "Unity.TextMeshPro", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"],
+  "autoReferenced": true
+}

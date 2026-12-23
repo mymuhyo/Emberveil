@@ -46,9 +46,9 @@ namespace Emberveil.Sim
 
         public static readonly Disc[] Isles =
         {
-            new Disc(V(-30, 16.5f), 8f), new Disc(V(30, 16.5f), 8f),
-            new Disc(V(-30, -16.5f), 8f), new Disc(V(30, -16.5f), 8f),
-            new Disc(V(0, 18), 9f), new Disc(V(0, -18), 9f),
+            new Disc(V(-30, 16.5f), 7.2f), new Disc(V(30, 16.5f), 7.2f),
+            new Disc(V(-30, -16.5f), 7.2f), new Disc(V(30, -16.5f), 7.2f),
+            new Disc(V(0, 18), 8.2f), new Disc(V(0, -18), 8.2f),
         };
 
         public static readonly Bridge[] Bridges = BuildBridges();
@@ -115,6 +115,26 @@ namespace Emberveil.Sim
                 if (bridge.IsOpen(phase) && bridge.Span.Contains(p)) return true;
 
             return false;
+        }
+
+        /// <summary>
+        /// Signed distance to the edge of the fixed isles, ignoring bridges: negative inside, positive over the gap.
+        /// </summary>
+        public static float DistanceToIsles(Vec2 p)
+        {
+            float best = float.MaxValue;
+            for (int t = 0; t < 2; t++) best = System.Math.Min(best, Vec2.Distance(p, Mirror(V(-62, 0), t)) - BaseRadius);
+            for (int lane = 0; lane < Lanes.Length; lane++) best = System.Math.Min(best, DistanceToLane(p, lane) - LaneHalfWidth);
+            foreach (var isle in Isles) best = System.Math.Min(best, Vec2.Distance(p, isle.Center) - isle.Radius);
+            return best;
+        }
+
+        public static float DistanceToLane(Vec2 p, int lane)
+        {
+            float best = float.MaxValue;
+            var path = Lanes[lane];
+            for (int i = 0; i + 1 < path.Length; i++) best = System.Math.Min(best, Vec2.DistanceToSegment(p, path[i], path[i + 1]));
+            return best;
         }
 
         public static int BrushAt(Vec2 p)
