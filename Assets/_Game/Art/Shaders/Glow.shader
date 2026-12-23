@@ -5,6 +5,7 @@ Shader "Emberveil/Glow"
     {
         [HDR] _Color("Colour", Color) = (1,1,1,1)
         [KeywordEnum(Dot, Star, Ring, Streak, Smoke)] _Shape("Shape", Float) = 0
+        [Enum(Additive,1,Blended,10)] _Dst("Blend", Float) = 1
     }
     SubShader
     {
@@ -12,7 +13,7 @@ Shader "Emberveil/Glow"
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
-            Blend SrcAlpha One ZWrite Off Cull Off
+            Blend SrcAlpha [_Dst] ZWrite Off Cull Off
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -20,7 +21,7 @@ Shader "Emberveil/Glow"
             #include "EmberveilLighting.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
-                half _Shape;
+                half _Shape, _Dst;
             CBUFFER_END
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };

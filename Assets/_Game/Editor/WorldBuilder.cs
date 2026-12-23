@@ -15,12 +15,13 @@ namespace Emberveil.EditorTools
     {
         const string Art = "Assets/_Game/Art/", Generated = Art + "Generated/", Prefabs = "Assets/_Game/Resources/World/";
         public const string ScenePath = "Assets/_Game/Scenes/Arena.unity";
-        const float Rim = 0.8f, Chunk = 32f;
+        const float Rim = 0.8f, Chunk = 32f, NatureChunk = 14f;
 
         [MenuItem("Emberveil/Build Arena Scene")]
         public static void Build()
         {
             Directory.CreateDirectory(Generated);
+            Saved.Clear();
             Directory.CreateDirectory(Prefabs);
             AssetDatabase.Refresh();
 
@@ -32,6 +33,8 @@ namespace Emberveil.EditorTools
             BuildBridges(world);
             BuildNature(world);
             BuildLight(world);
+            RemoveLeftovers();
+            new GameObject("Game").AddComponent<Game>();
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
@@ -179,7 +182,9 @@ namespace Emberveil.EditorTools
             plane.Quad(new Vector3(-220, 0, -160), new Vector3(-220, 0, 200), new Vector3(220, 0, 200), new Vector3(220, 0, -160), Color.white);
             var clouds = Spawn(world, "Cloud Sea", Save(plane.Build("clouds"), "clouds"), Material("Clouds", "Emberveil/CloudSea", m =>
             {
-                m.SetColor("_Light", Palette.CloudLight); m.SetColor("_Dark", Palette.CloudDark);
+                m.SetTexture("_Map", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/clouds.png"));
+                m.SetColor("_Light", Palette.CloudLight); m.SetColor("_Middle", Palette.CloudMiddle); m.SetColor("_Dark", Palette.CloudDark); m.SetColor("_Deep", Palette.CloudDeep);
+                m.SetFloat("_Scale", 0.0125f); m.SetFloat("_Speed", 0.0035f);
             }), false);
             clouds.transform.position = new Vector3(0f, -15f, 0f);
         }
@@ -187,14 +192,14 @@ namespace Emberveil.EditorTools
         static void BuildBridges(Transform world)
         {
             var root = Child(world, "Bridges");
-            Material wood = VertexMaterial("Bridge", Color.white, 0.3f), rune = VertexMaterial("BridgeRune", Color.white, 0.3f, Palette.Frost * 0.9f);
+            Material wood = VertexMaterial("Bridge", Color.white, 0.3f), rune = VertexMaterial("BridgeRune", Color.white, 0.3f, Palette.Frost * 0.22f);
             var plankKit = new MeshKit();
             plankKit.Box(new Vector3(0f, -0.12f, 0f), new Vector3(MapLayout.BridgeHalfWidth * 2f, 0.24f, 0.82f), new Color(0.62f, 0.45f, 0.36f));
             foreach (float x in new[] { -1f, 1f }) plankKit.Box(new Vector3(x * (MapLayout.BridgeHalfWidth - 0.12f), 0.08f, 0f), new Vector3(0.3f, 0.3f, 0.9f), new Color(0.45f, 0.33f, 0.36f));
             Mesh plank = Save(plankKit.Build("plank"), "plank");
 
             var slabKit = new MeshKit();
-            slabKit.Box(new Vector3(0f, -0.14f, 0f), new Vector3(MapLayout.BridgeHalfWidth * 2f, 0.28f, 0.8f), new Color(0.60f, 0.62f, 0.85f));
+            slabKit.Box(new Vector3(0f, -0.14f, 0f), new Vector3(MapLayout.BridgeHalfWidth * 2f, 0.28f, 0.8f), new Color(0.42f, 0.56f, 0.86f));
             foreach (float x in new[] { -1f, 1f }) slabKit.Crystal(5, 0.2f, 0.05f, 0.35f, 0.8f, new Color(0.7f, 0.95f, 1f));
             Mesh slab = Save(slabKit.Build("slab"), "slab");
 
@@ -275,17 +280,32 @@ namespace Emberveil.EditorTools
         {
             var random = new System.Random(7);
             float Next(float a, float b) => a + (float)random.NextDouble() * (b - a);
-            var chunks = new Dictionary<Vector2Int, List<CombineInstance>>();
+            var chunks = new Dictionary<(Vector2Int Cell, bool Grass), List<CombineInstance>>();
             var cache = new Dictionary<string, MeshFilter>();
+
+            // Colour variants live in neighbouring columns of the foliage texture: moss, teal, blossom, amber, violet.
+            var tints = new Dictionary<(Mesh, int), Mesh>();
+            Mesh Tinted(Mesh mesh, int column)
+            {
+                if (column == 0) return mesh;
+                if (tints.TryGetValue((mesh, column), out var made)) return made;
+                made = Object.Instantiate(mesh);
+                made.uv = mesh.uv.Select(uv => uv + new Vector2(column / 8f, 0f)).ToArray();
+                return tints[(mesh, column)] = made;
+            }
 
             void Place(string model, Vector2 p, float y, float scale)
             {
+                // Each part of the map leans toward its own season: blossom by Dawn's base, amber by Dusk's.
+                float mood = Mathf.PerlinNoise(p.x * 0.05f + 11f, p.y * 0.05f + 5f) + p.x * 0.0035f;
+                bool tree = model.StartsWith("Tree"), bush = model.StartsWith("Bush");
+                int column = tree ? (mood < 0.34f ? 2 : mood > 0.66f ? 3 : random.Next(2)) : bush ? (random.Next(14) == 0 ? (mood < 0.5f ? 2 : 3) : random.Next(2)) : 0;
                 if (!cache.TryGetValue(model, out var filter))
                     cache[model] = filter = AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}Models/Nature/{model}_Color1.fbx").GetComponentInChildren<MeshFilter>();
-                var key = new Vector2Int(Mathf.FloorToInt(p.x / Chunk), Mathf.FloorToInt(p.y / Chunk));
+                var key = (new Vector2Int(Mathf.FloorToInt(p.x / NatureChunk), Mathf.FloorToInt(p.y / NatureChunk)), model.StartsWith("Grass"));
                 if (!chunks.TryGetValue(key, out var list)) chunks[key] = list = new List<CombineInstance>();
                 var matrix = Matrix4x4.TRS(new Vector3(p.x, y, p.y), Quaternion.Euler(0f, Next(0f, 360f), 0f), Vector3.one * scale);
-                list.Add(new CombineInstance { mesh = filter.sharedMesh, transform = matrix * filter.transform.localToWorldMatrix });
+                list.Add(new CombineInstance { mesh = Tinted(filter.sharedMesh, column), transform = matrix * filter.transform.localToWorldMatrix });
             }
             string Pick(params string[] names) => names[random.Next(names.Length)];
 
@@ -299,19 +319,19 @@ namespace Emberveil.EditorTools
                 if (edge > -0.15f || edge < -1.05f || NearBridge(p)) continue;
                 bool behind = Outward(p).y > 0.35f;
                 double roll = random.NextDouble();
-                if (roll < 0.10 && behind) Place(Pick("Tree_1_A", "Tree_1_B", "Tree_2_A", "Tree_2_C", "Tree_3_A", "Tree_4_A"), p, -0.05f, Next(0.75f, 1.1f));
-                else if (roll < 0.34) Place(Pick("Rock_1_A", "Rock_1_D", "Rock_1_H", "Rock_2_A", "Rock_2_C", "Rock_3_A", "Rock_3_G"), p, -0.1f, Next(0.7f, 1.5f));
-                else if (roll < 0.62) Place(Pick("Bush_1_A", "Bush_1_C", "Bush_2_A", "Bush_2_C", "Bush_4_A", "Bush_4_C"), p, -0.03f, Next(0.8f, 1.5f));
+                if (roll < 0.10 && behind) Place(Pick("Tree_1_A", "Tree_1_B", "Tree_3_A", "Tree_3_B", "Tree_3_C", "Tree_1_C"), p, -0.05f, Next(0.75f, 1.1f));
+                else if (roll < 0.34) Place(Pick("Rock_3_A", "Rock_3_E", "Rock_3_G", "Rock_3_J", "Rock_3_K", "Rock_3_L"), p, -0.1f, Next(0.7f, 1.5f));
+                else if (roll < 0.62) Place(Pick("Bush_1_C", "Bush_1_D", "Bush_1_E", "Bush_1_F", "Bush_1_G", "Bush_3_B"), p, -0.03f, Next(0.6f, 1.05f));
                 else if (roll < 0.95) Place(Pick("Grass_1_A", "Grass_1_B", "Grass_2_A", "Grass_2_B"), p, 0f, Next(0.7f, 1.2f));
             }
 
             // Tall grass marks every brush patch.
             foreach (var patch in MapLayout.Brush)
-                for (int i = 0; i < 95; i++)
+                for (int i = 0; i < 80; i++)
                 {
                     float angle = Next(0f, Mathf.PI * 2f), r = Mathf.Sqrt((float)random.NextDouble()) * patch.Radius;
                     var p = new Vector2(patch.Center.X + Mathf.Cos(angle) * r, patch.Center.Y + Mathf.Sin(angle) * r);
-                    if (Edge(p) < -0.1f) Place(i % 9 == 0 ? Pick("Bush_1_B", "Bush_2_B") : Pick("Grass_1_C", "Grass_1_D", "Grass_2_C", "Grass_2_D"), p, 0f, Next(1.0f, 1.5f));
+                    if (Edge(p) < -0.1f) Place(i % 12 == 0 ? Pick("Bush_1_B", "Bush_1_E") : Pick("Grass_1_B", "Grass_2_B", "Grass_1_B", "Grass_1_C"), p, 0f, Next(1.2f, 1.8f));
                 }
 
             // Small grass tufts on open ground, away from the lanes.
@@ -325,17 +345,19 @@ namespace Emberveil.EditorTools
             var islets = BuildIslets(world, (model, p, y, s) => Place(model, p, y, s), Next);
             Material material = Material("Nature", "Emberveil/Stylized", m =>
             {
-                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/forest_texture.png"));
-                m.SetFloat("_Wind", 0.35f); m.SetFloat("_Rim", 0.35f);
+                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/foliage.png"));
+                m.SetFloat("_Wind", 0.35f); m.SetFloat("_Rim", 0.3f); m.SetColor("_BaseColor", Color.white);
             });
             var root = Child(world, "Nature");
             int index = 0;
-            foreach (var chunk in chunks.Values)
+            foreach (var (key, chunk) in chunks)
             {
                 var mesh = new Mesh { name = "Nature", indexFormat = IndexFormat.UInt32 };
                 mesh.CombineMeshes(chunk.ToArray(), true, true);
                 mesh.uv2 = null; mesh.tangents = null; mesh.colors = null;
-                Spawn(root, "Nature " + index, Save(mesh, "nature_" + index), material, true);
+                var piece = Spawn(root, "Nature " + index, Save(mesh, "nature_" + index), material, true);
+                // Grass is too fine for its shadow to read, and drawing it twice is costly on a phone.
+                if (key.Grass) piece.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
                 index++;
             }
         }
@@ -357,9 +379,9 @@ namespace Emberveil.EditorTools
                 kit.Prism(8, radius * 0.96f, radius, -0.35f, 0f, Palette.Grass);
                 kit.Prism(8, radius * 0.6f, radius * 0.96f, -radius * 0.9f, -0.35f, Palette.Cliff, 0f, false);
                 kit.Prism(8, 0f, radius * 0.6f, -radius * 2f, -radius * 0.9f, Palette.CliffDeep, 0f, false);
-                place(radius > 2.2f ? "Tree_2_B" : "Bush_1_D", p, y, next(0.7f, 1f));
-                place("Rock_1_F", p + new Vector2(radius * 0.5f, radius * 0.2f), y, next(0.8f, 1.3f));
-                place("Bush_2_D", p - new Vector2(radius * 0.4f, radius * 0.4f), y, 1f);
+                place(radius > 2.2f ? "Tree_3_A" : "Bush_1_D", p, y, next(0.7f, 1f));
+                place("Rock_3_E", p + new Vector2(radius * 0.5f, radius * 0.2f), y, next(0.8f, 1.3f));
+                place("Bush_1_E", p - new Vector2(radius * 0.4f, radius * 0.4f), y, 1f);
             }
             return Spawn(world, "Islets", Save(kit.Build("islets"), "islets"), VertexMaterial("Islets", Color.white, 0.25f), false).transform;
         }
@@ -448,11 +470,28 @@ namespace Emberveil.EditorTools
         static Mesh Save(Mesh mesh, string name)
         {
             string path = Generated + name + ".asset";
+            Saved.Add(path);
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (existing == null) { AssetDatabase.CreateAsset(mesh, path); return mesh; }
             EditorUtility.CopySerialized(mesh, existing);
             existing.name = name;
+            // Copying replaces the stored data only; without this the old shape stays on the graphics card.
+            existing.MarkModified();
+            existing.UploadMeshData(false);
+            EditorUtility.SetDirty(existing);
             return existing;
+        }
+
+        static readonly HashSet<string> Saved = new();
+
+        /// <summary>Removes ground and foliage pieces left from an earlier build that this one no longer makes.</summary>
+        static void RemoveLeftovers()
+        {
+            foreach (string file in Directory.GetFiles(Generated, "*.asset"))
+            {
+                string name = Path.GetFileName(file);
+                if ((name.StartsWith("ground_") || name.StartsWith("nature_")) && !Saved.Contains(Generated + name)) AssetDatabase.DeleteAsset(Generated + name);
+            }
         }
 
         static Material VertexMaterial(string name, Color tint, float rim, Color emission = default) => Material(name, "Emberveil/Stylized", m =>

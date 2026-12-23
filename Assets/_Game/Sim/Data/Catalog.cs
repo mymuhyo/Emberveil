@@ -96,7 +96,7 @@ namespace Emberveil.Sim
                 {
                     new AbilityDef { Name = "Threadshot", Description = "An arrow that passes through every enemy in a line.", Kind = AbilityKind.Skillshot, DamageType = DamageType.Physical,
                         Cooldown = 8, CooldownPerRank = 0.7f, ManaCost = 40, Range = 11, Radius = 0.8f, Damage = 75, DamagePerRank = 38, AttackRatio = 0.8f, Pierces = true, ProjectileSpeed = 30 },
-                    new AbilityDef { Name = "Galestep", Description = "A short dash that quickens her next shots.", Kind = AbilityKind.Dash,
+                    new AbilityDef { Name = "Galestep", Description = "A short dash that quickens the next shots.", Kind = AbilityKind.Dash,
                         Cooldown = 13, CooldownPerRank = 1, ManaCost = 40, Range = 4.5f, CastTime = 0.02f, BuffTime = 3.5f, AttackSpeedBonus = 0.45f },
                     new AbilityDef { Name = "Horizon Shot", Description = "One enormous arrow that crosses the battlefield and stuns the first hero hit.", Kind = AbilityKind.Skillshot, DamageType = DamageType.Physical,
                         Cooldown = 48, CooldownPerRank = 5, ManaCost = 100, Range = 45, Radius = 1.3f, CastTime = 0.5f, Damage = 230, DamagePerRank = 120, AttackRatio = 1f, Stun = 1.2f, ProjectileSpeed = 32, HeroesOnly = true },

@@ -10,6 +10,8 @@ namespace Emberveil.Sim
         public int[][] Teams = { new[] { 0, 1, 2, 3, 4 }, new[] { 0, 1, 2, 3, 4 } };
         /// <summary>Index into <see cref="MatchSim.Heroes"/> driven by a person, or -1 for bots only.</summary>
         public int PlayerSlot = -1;
+        /// <summary>Lets a bot drive the player's hero too, for demos and automated checks.</summary>
+        public bool Autopilot;
         public BotLevel[] BotLevels = { BotLevel.Normal, BotLevel.Normal };
     }
 

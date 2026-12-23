@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 1af5b924075540ef0bb40a2bdc10f18e, type: 3}
+        m_Texture: {fileID: 2800000, guid: c0833537a8d4b6b1e84926388ea976ed, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -34,7 +34,7 @@ Material:
     - _VertexTint: 0
     - _Wind: 0
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.93, b: 0.78, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Emission: {r: 0, g: 0, b: 0, a: 0}
     - _Flash: {r: 1, g: 1, b: 1, a: 0}
     - _TeamColor: {r: 0, g: 0, b: 0, a: 0}

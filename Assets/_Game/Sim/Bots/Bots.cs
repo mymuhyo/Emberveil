@@ -39,7 +39,7 @@ namespace Emberveil.Sim
                 foreach (var hero in waiting) { hero.Lane = open[0]; open.RemoveAt(0); }
             }
             foreach (var hero in Heroes)
-                if (hero.HeroSlot != Config.PlayerSlot)
+                if (hero.HeroSlot != Config.PlayerSlot || Config.Autopilot)
                     _bots.Add(new Bot { Hero = hero, Level = Config.BotLevels[hero.Team], Lane = hero.Lane, Goal = hero.Position });
         }
 

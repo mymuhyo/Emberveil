@@ -11,3 +11,7 @@ Credit is not required, but is given here.
 | KayKit Forest Nature | 1.0 free | Trees, rocks, bushes and grass |
 
 Shaders, effects, map geometry, interface art, sound and music are made for Emberveil.
+
+## Fonts
+
+Noto Sans Bold and Noto Serif Display Black, copyright the Noto Project Authors, under the SIL Open Font License 1.1 (`Fonts/OFL.txt`).

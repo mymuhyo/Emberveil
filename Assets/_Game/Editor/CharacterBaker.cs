@@ -23,11 +23,11 @@ namespace Emberveil.EditorTools
 
         static readonly Recipe[] Recipes =
         {
-            new Recipe { Name = "orrin", Model = "Knight", Texture = "knight_texture", RightHand = "sword_1handed", LeftHand = "shield_spikes_color", Tint = new Color(1f, 0.93f, 0.78f), Skip = new[] { "HelmetVisor" } },
-            new Recipe { Name = "brakka", Model = "Barbarian", Texture = "barbarian_texture", RightHand = "axe_2handed", Tint = new Color(1f, 0.86f, 0.80f) },
-            new Recipe { Name = "sable", Model = "Rogue_Hooded", Texture = "rogue_texture", RightHand = "dagger", LeftHand = "dagger", Tint = new Color(0.80f, 0.74f, 1f) },
-            new Recipe { Name = "ilyra", Model = "Mage", Texture = "mage_texture", RightHand = "staff", Tint = new Color(1f, 0.92f, 0.86f) },
-            new Recipe { Name = "tamsin", Model = "Ranger", Texture = "ranger_texture", LeftHand = "bow_withString", Tint = new Color(0.88f, 1f, 0.90f) },
+            new Recipe { Name = "orrin", Model = "Knight", Texture = "hero_orrin", RightHand = "sword_1handed", LeftHand = "shield_spikes_color", Skip = new[] { "HelmetVisor" } },
+            new Recipe { Name = "brakka", Model = "Barbarian", Texture = "hero_brakka", RightHand = "axe_2handed" },
+            new Recipe { Name = "sable", Model = "Rogue_Hooded", Texture = "hero_sable", RightHand = "dagger", LeftHand = "dagger" },
+            new Recipe { Name = "ilyra", Model = "Mage", Texture = "hero_ilyra", RightHand = "staff" },
+            new Recipe { Name = "tamsin", Model = "Ranger", Texture = "hero_tamsin", LeftHand = "bow_withString" },
             new Recipe { Name = "minion_blade", Model = "Skeleton_Warrior", Texture = "skeleton_texture", RightHand = "Skeleton_Blade", LeftHand = "Skeleton_Shield_Small_A" },
             new Recipe { Name = "minion_archer", Model = "Skeleton_Mage", Texture = "skeleton_texture", RightHand = "Skeleton_Staff" },
             new Recipe { Name = "minion_brute", Model = "Skeleton_Minion", Texture = "skeleton_texture", RightHand = "Skeleton_Axe", LeftHand = "Skeleton_Shield_Large_A" },
@@ -122,7 +122,9 @@ namespace Emberveil.EditorTools
             Transform hand = character.GetComponentsInChildren<Transform>().First(t => t.name == slot);
             var held = Object.Instantiate(model, hand, false);
             held.name = weapon;
-            foreach (var r in held.GetComponentsInChildren<Renderer>()) r.sharedMaterial = WeaponMaterial(weapon) ?? fallback;
+            // Heroes' weapons share the body's recoloured texture; the rest keep their pack's colours.
+            var material = fallback.name.StartsWith("minion") || fallback.name == "camp" || fallback.name == "shrine" || fallback.name == "boss" ? WeaponMaterial(weapon) : fallback;
+            foreach (var r in held.GetComponentsInChildren<Renderer>()) r.sharedMaterial = material;
         }
 
         static Material WeaponMaterial(string weapon)
