@@ -1,0 +1,10 @@
+{
+  "name": "Emberveil.Sim.Tests",
+  "rootNamespace": "Emberveil.Sim.Tests",
+  "references": ["Emberveil.Sim", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "includePlatforms": ["Editor"],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

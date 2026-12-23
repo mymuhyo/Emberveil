@@ -1,0 +1,7 @@
+{
+  "name": "Emberveil.Sim",
+  "rootNamespace": "Emberveil.Sim",
+  "references": [],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

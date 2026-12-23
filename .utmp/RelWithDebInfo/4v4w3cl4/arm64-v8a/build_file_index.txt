@@ -1,0 +1,2 @@
+/home/muhyo/Projects/mlbb_clone/Emberveil/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/src/main/cpp/CMakeLists.txt
+/home/muhyo/Projects/mlbb_clone/Emberveil/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/src/main/cpp/GameActivity/CMakeLists.txt
