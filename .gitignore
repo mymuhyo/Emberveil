@@ -28,3 +28,5 @@ sysinfo.txt
 mono_crash.*
 *_BackUpThisFolder_ButDontShipItWithYourGame/
 *_BurstDebugInformation_DoNotShip/
+# Native build scratch
+/.utmp/

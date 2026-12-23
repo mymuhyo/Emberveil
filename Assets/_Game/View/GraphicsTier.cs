@@ -8,6 +8,7 @@ namespace Emberveil
     public static class GraphicsTier
     {
         static UniversalRenderPipelineAsset _asset;
+        static RenderPipelineAsset _original;
 
         public static void Apply(int tier, int frameRate)
         {
@@ -15,7 +16,11 @@ namespace Emberveil
             Application.targetFrameRate = frameRate;
             if (_asset == null)
             {
+                _original = QualitySettings.renderPipeline;
                 _asset = Object.Instantiate((UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
+                // Leaving Play mode must not destroy the copy while the renderer still holds it.
+                _asset.hideFlags = HideFlags.HideAndDontSave;
+                Application.quitting += Restore;
                 QualitySettings.renderPipeline = _asset;
             }
             _asset.renderScale = tier == 0 ? 0.65f : tier == 1 ? 0.85f : 1f;
@@ -30,11 +35,19 @@ namespace Emberveil
             if (camera != null) camera.GetUniversalAdditionalCameraData().renderPostProcessing = tier > 0;
         }
 
+        /// <summary>Puts the project's own settings back. In the Editor the copy would otherwise outlive Play mode and break the next build.</summary>
+        static void Restore()
+        {
+            Application.quitting -= Restore;
+            QualitySettings.renderPipeline = _original;
+            _asset = null;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            if (_asset != null) QualitySettings.renderPipeline = null;
             _asset = null;
+            _original = null;
         }
     }
 }
