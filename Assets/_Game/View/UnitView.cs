@@ -8,7 +8,7 @@ namespace Emberveil
     public sealed class UnitView : MonoBehaviour
     {
         static readonly int TeamColor = Shader.PropertyToID("_TeamColor"), Flash = Shader.PropertyToID("_Flash"),
-            Dissolve = Shader.PropertyToID("_Dissolve"), BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_Emission");
+            Dissolve = Shader.PropertyToID("_Dissolve"), BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_Emission"), MarkColor = Shader.PropertyToID("_Color");
 
         public Unit Unit { get; private set; }
         public UnitLook Look { get; private set; }
@@ -20,12 +20,12 @@ namespace Emberveil
         Renderer[] _renderers;
         ClipPlayer _player;
         Transform _crystal;
-        Material _crystalMaterial;
+        Material _crystalMaterial, _outline, _hidden;
         Vector3 _from, _to;
         float _yaw, _flash, _busyUntil, _dissolve, _crystalSpin, _crystalBase, _punch, _height;
         Color _flashColor = Color.white;
         int _attackIndex;
-        bool _dying, _wasAlive = true;
+        bool _dying, _mine, _wasAlive = true;
 
         public Vector3 Position => transform.position;
         public Vector3 Chest => transform.position + Vector3.up * (Look.BarHeight * 0.45f);
@@ -45,6 +45,7 @@ namespace Emberveil
                 if (!copies.TryGetValue(r.sharedMaterial, out var copy)) { copies[r.sharedMaterial] = copy = new Material(r.sharedMaterial); view._materials.Add(copy); }
                 r.sharedMaterial = copy;
             }
+            if (UnitLook.IsHero(prefab)) view.AddMarks();
             var animator = view.GetComponent<Animator>();
             if (animator != null) view._player = new ClipPlayer(animator);
             view._crystal = view.transform.Find("Crystal");
@@ -54,6 +55,31 @@ namespace Emberveil
                 view._crystalBase = view._crystal.localPosition.y;
             }
             return view;
+        }
+
+        /// <summary>Heroes draw after everything else solid, then add an outline and a shape that shows through cover.</summary>
+        void AddMarks()
+        {
+            foreach (var m in _materials) { m.SetFloat("_Mark", 1f); m.renderQueue = 2010; }
+            _outline = new Material(Resources.Load<Material>("Materials/HeroOutline"));
+            _hidden = new Material(Resources.Load<Material>("Materials/HeroHidden"));
+            foreach (var r in _renderers) r.sharedMaterials = new[] { r.sharedMaterial, _outline, _hidden };
+        }
+
+        void ColorMarks(Color color)
+        {
+            if (_outline == null) return;
+            _outline.SetColor(MarkColor, color);
+            _hidden.SetColor(MarkColor, Color.Lerp(color, Palette.Ink, 0.5f).WithAlpha(0.62f));
+            _outline.SetFloat(Dissolve, 0f);
+            _hidden.SetFloat(Dissolve, 0f);
+        }
+
+        /// <summary>The colour that marks a hero for the player: gold for their own, team colours for the rest.</summary>
+        public void MarkAs(bool mine)
+        {
+            _mine = mine;
+            ColorMarks(mine ? Palette.Gold : Color.Lerp(Palette.Team(Unit.Team), Palette.Ink, 0.12f));
         }
 
         public void Bind(Unit unit)
@@ -75,7 +101,7 @@ namespace Emberveil
                 m.SetFloat(Dissolve, 0f);
                 m.SetColor(Flash, Color.clear);
                 // Minions share one model, so their whole body carries the team colour.
-                if (unit.Kind == UnitKind.Minion) m.SetColor(BaseColor, Color.Lerp(Color.white, team, 0.8f) * 1.1f);
+                if (unit.Kind == UnitKind.Minion) m.SetColor(BaseColor, Color.Lerp(Color.white, team, 0.66f) * 0.86f);
             }
             foreach (var m in _materials) if (m.name.StartsWith("Team")) m.SetColor(BaseColor, team * 0.9f);
             if (_crystalMaterial != null)
@@ -85,6 +111,7 @@ namespace Emberveil
             }
             if (unit.Kind == UnitKind.Minion)
                 foreach (var r in _renderers) r.shadowCastingMode = GraphicsTier.RealMinionShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+            MarkAs(false);
             gameObject.SetActive(true);
             SetShown(true);
             if (_player == null) return;
@@ -98,6 +125,7 @@ namespace Emberveil
             transform.position = at;
             transform.localScale = Vector3.one * look.Scale;
             foreach (var m in _materials) m.SetColor(TeamColor, Palette.Dawn.WithAlpha(0.35f));
+            ColorMarks(Palette.Ink);
             PlayOnce(look.Casts[2], 1f);
         }
 
@@ -154,6 +182,7 @@ namespace Emberveil
                 Vector3 p = _crystal.localPosition;
                 _crystal.localPosition = new Vector3(p.x, _crystalBase + Mathf.Sin(time * 1.7f + Unit.Id) * 0.14f, p.z);
             }
+            if (_crystal != null && GraphicsTier.Ultra) SkillLights.Hold(_crystal.position + Vector3.down * 0.6f, 6.5f, Palette.Team(Unit.Team).WithAlpha(0.55f));
             Animate(dt);
         }
 
@@ -221,6 +250,7 @@ namespace Emberveil
             float delay = Unit.IsHero ? 1.4f : Unit.IsStructure ? 0.15f : 0.55f, length = Unit.IsStructure ? 1.4f : 0.7f;
             float t = Mathf.Clamp01((_dissolve - delay) / length);
             foreach (var m in _materials) m.SetFloat(Dissolve, t);
+            if (_outline != null) { _outline.SetFloat(Dissolve, t); _hidden.SetFloat(Dissolve, t); }
             if (Unit.IsStructure) transform.position = _to + Vector3.down * (t * 2.2f) + (Vector3)(Random.insideUnitCircle * 0.06f * (1f - t));
             if (t < 1f) return;
             _dying = false;
@@ -232,6 +262,7 @@ namespace Emberveil
             _dying = false;
             TrailingHealth = 1f;
             foreach (var m in _materials) m.SetFloat(Dissolve, 0f);
+            MarkAs(_mine);
             PlayOnce("Spawn_Air", 1.5f);
         }
 
@@ -246,6 +277,8 @@ namespace Emberveil
         {
             _player?.Destroy();
             foreach (var m in _materials) Destroy(m);
+            Destroy(_outline);
+            Destroy(_hidden);
         }
 
         public static Vector3 Flat(Vec2 p) => new Vector3(p.X, 0f, p.Y);

@@ -17,7 +17,7 @@ namespace Emberveil
             public Material Body, TrailMaterial;
             public Vector3 From, To;
             public Color Color;
-            public float Height, Sparkle;
+            public float Height, Sparkle, Light;
             public bool Alive;
         }
 
@@ -56,6 +56,7 @@ namespace Emberveil
             _later.Clear();
             foreach (var bubble in _bubbles.Values) bubble.gameObject.SetActive(false);
             _fx.Clear();
+            SkillLights.Clear();
         }
 
         void After(float delay, Action run) => _later.Add(new Later { At = Time.time + delay, Run = run });
@@ -80,7 +81,7 @@ namespace Emberveil
         {
             _drift -= Time.deltaTime;
             if (_drift > 0f) return;
-            _drift = 0.16f;
+            _drift = GraphicsTier.Ultra ? 0.08f : 0.16f;
             Vector3 at = Rig.Focus + new Vector3(UnityEngine.Random.Range(-17f, 17f), UnityEngine.Random.Range(0.4f, 3.5f), UnityEngine.Random.Range(-8f, 11f));
             _fx.Mote(at, (UnityEngine.Random.value < 0.75f ? Palette.Ember : Palette.Gold).WithAlpha(0.8f));
         }
@@ -100,6 +101,7 @@ namespace Emberveil
                 shot.Transform.position = Vector3.MoveTowards(shot.Transform.position, goal, p.Speed * 1.6f * Time.deltaTime + 0.01f);
                 if ((shot.Transform.position - goal).sqrMagnitude > 9f) shot.Transform.position = goal;
                 if (p.Direction.SqrLength > 0.01f) shot.Transform.rotation = Quaternion.LookRotation(UnitView.Flat(p.Direction));
+                if (shot.Light > 0f) SkillLights.Hold(shot.Transform.position, shot.Light, shot.Color);
                 if (shot.Sparkle > 0f && UnityEngine.Random.value < shot.Sparkle * Time.deltaTime)
                     _fx.Dot(shot.Transform.position + UnityEngine.Random.insideUnitSphere * 0.25f, UnityEngine.Random.insideUnitSphere * 0.8f, 0.28f, shot.Color, 0.4f);
             }
@@ -133,6 +135,8 @@ namespace Emberveil
             else if (source != null && source.Kind == UnitKind.Minion) { size = 0.2f; width = 0.2f; shot.Height = 0.9f; }
 
             shot.Color = color;
+            // Only skills and towers fire shots bright enough to light their surroundings.
+            shot.Light = p.Slot >= 0 || (source != null && source.IsStructure) ? 3f + size * 1.6f : 0f;
             shot.Mesh.sharedMesh = arrow ? _arrow : _orb;
             shot.Transform.localScale = Vector3.one * size;
             shot.Body.SetColor(BaseColor, color);

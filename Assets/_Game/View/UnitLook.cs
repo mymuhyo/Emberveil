@@ -33,6 +33,8 @@ namespace Emberveil
         static readonly UnitLook Boss = new UnitLook { Prefab = "Characters/boss", Scale = 2.2f, BarHeight = 5.6f, Idle = "Melee_2H_Idle", Run = "Walking_A", RunSpeed = 6f, Death = "Skeletons_Death", Spawn = "Skeletons_Awaken_Floor", Attacks = new[] { "Melee_2H_Attack_Chop", "Melee_2H_Attack_Slice" } };
         static readonly UnitLook Tower = new UnitLook { Prefab = "World/tower", BarHeight = 6.2f }, Guardian = new UnitLook { Prefab = "World/guardian", BarHeight = 7.4f }, Core = new UnitLook { Prefab = "World/core", BarHeight = 6.6f };
 
+        public static bool IsHero(string prefab) => System.Array.Exists(HeroLooks, look => look.Prefab == prefab);
+
         public static UnitLook Hero(int index) => HeroLooks[index];
 
         public static UnitLook For(Unit u) => u.Kind switch

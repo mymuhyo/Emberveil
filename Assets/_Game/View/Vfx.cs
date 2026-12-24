@@ -30,7 +30,7 @@ namespace Emberveil
             _spikes.GetComponent<ParticleSystemRenderer>().mesh = Resources.Load<Mesh>("Meshes/spike");
             SendNormals(_shards);
             SendNormals(_spikes);
-            _motes = Create("Motes", "GlowDot", 60, ParticleSystemRenderMode.Billboard, 0f, 0f, new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.3f, 1f), new Keyframe(0.6f, 0.5f), new Keyframe(0.8f, 1f), new Keyframe(1f, 0f)));
+            _motes = Create("Motes", "GlowDot", 90, ParticleSystemRenderMode.Billboard, 0f, 0f, new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.3f, 1f), new Keyframe(0.6f, 0.5f), new Keyframe(0.8f, 1f), new Keyframe(1f, 0f)));
         }
 
         /// <summary>A system of flat shapes lying in the world, whose shader animates them by age.</summary>
@@ -131,9 +131,17 @@ namespace Emberveil
         /// <summary>A ring that expands along the ground to the given radius.</summary>
         public void Ring(Vector3 at, float radius, Color color, float life = 0.45f) => Emit(_rings, Ground(at, 0.12f), Vector3.zero, color, radius * 2.15f, life);
 
-        public void Glow(Vector3 at, float radius, Color color, float life = 0.4f) => Emit(_glows, Ground(at, 0.1f), Vector3.zero, color, radius * 2.4f, life);
+        public void Glow(Vector3 at, float radius, Color color, float life = 0.4f)
+        {
+            Emit(_glows, Ground(at, 0.1f), Vector3.zero, color, radius * 2.4f, life);
+            SkillLights.Flash(at + Vector3.up * 1.3f, radius * 1.5f + 1.8f, color, life * 1.5f);
+        }
 
-        public void Star(Vector3 at, float size, Color color, float life = 0.18f) => Emit(_stars, at, Vector3.zero, color, size, life);
+        public void Star(Vector3 at, float size, Color color, float life = 0.18f)
+        {
+            Emit(_stars, at, Vector3.zero, color, size, life);
+            if (size >= 1.8f) SkillLights.Flash(at, 1.6f + size * 0.8f, color.WithAlpha(0.9f), life + 0.2f);
+        }
 
         public void Dot(Vector3 at, Vector3 velocity, float size, Color color, float life) => Emit(_dots, at, velocity, color, size, life);
 

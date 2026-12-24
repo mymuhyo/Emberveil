@@ -75,6 +75,25 @@ namespace Emberveil.EditorTools
             ice.EnableKeyword("_VERTEX_TINT");
             ice.SetFloat("_Rim", 1.4f);
             ice.SetColor("_Emission", new Color(0.05f, 0.20f, 0.34f));
+            BuildHeroMarks();
+        }
+
+        static void BuildHeroMarks()
+        {
+            var outline = Material("HeroOutline", "Emberveil/HeroMark");
+            outline.SetFloat("_Width", 2.8f);
+            // The body marks its pixels first, so only the outer edge remains and no lines cross the hero.
+            outline.SetFloat("_StencilTest", (float)UnityEngine.Rendering.CompareFunction.NotEqual);
+            outline.renderQueue = 2015;
+            // Only where something else covers the hero, and only once per pixel.
+            var hidden = Material("HeroHidden", "Emberveil/HeroMark");
+            hidden.SetFloat("_DepthTest", (float)UnityEngine.Rendering.CompareFunction.Greater);
+            hidden.SetFloat("_StencilTest", (float)UnityEngine.Rendering.CompareFunction.NotEqual);
+            hidden.SetFloat("_CullSide", (float)UnityEngine.Rendering.CullMode.Back);
+            hidden.SetFloat("_From", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            hidden.SetFloat("_To", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            hidden.SetFloat("_Depth", 0f);
+            hidden.renderQueue = 2020;
         }
 
         static readonly string[] GlowShapes = { "DOT", "STAR", "RING", "STREAK", "SMOKE", "SLASH", "SCORCH", "SHADOW" };

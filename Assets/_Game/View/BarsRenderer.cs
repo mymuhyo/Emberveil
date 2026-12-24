@@ -36,7 +36,9 @@ namespace Emberveil
                 _right = Camera.transform.right;
                 _up = Camera.transform.up;
                 Separate();
-                foreach (var view in Runner.Views) if (view.Shown && view.Unit.Alive) Draw(view);
+                // Heroes last, so nothing covers their bars.
+                foreach (var view in Runner.Views) if (view.Shown && view.Unit.Alive && !view.Unit.IsHero) Draw(view);
+                for (int i = _heroes.Count - 1; i >= 0; i--) Draw(_heroes[i]);
             }
             _mesh.Clear();
             _mesh.SetVertices(_vertices);
@@ -74,11 +76,12 @@ namespace Emberveil
             bool mine = u == Runner.Player;
             if (!u.IsHero && u.HpFraction > 0.999f && !(u.IsStructure && u.Kind != UnitKind.Core)) return;
             Color team = mine ? Palette.Heal : Palette.Team(u.Team);
-            float width = u.IsHero ? 2.5f : u.Kind == UnitKind.Boss ? 4f : u.IsStructure ? 3f : u.IsMonster ? 2.2f : 1.15f;
-            float height = u.IsHero ? 0.27f : u.IsStructure || u.Kind == UnitKind.Boss ? 0.24f : 0.13f;
+            float width = u.IsHero ? 2.5f : u.Kind == UnitKind.Boss ? 4f : u.IsStructure ? 3f : u.IsMonster ? 2.2f : 0.92f;
+            float height = u.IsHero ? 0.27f : u.IsStructure || u.Kind == UnitKind.Boss ? 0.24f : 0.085f;
             _origin = view.Position + Vector3.up * view.Look.BarHeight + _up * view.BarLift;
 
-            float mana = u.IsHero ? 0.11f : 0f, edge = u.IsHero ? 0.055f : 0.035f;
+            float mana = u.IsHero ? 0.11f : 0f, edge = u.IsHero ? 0.055f : 0.028f;
+            if (u.Kind == UnitKind.Minion) team = Color.Lerp(team, Palette.Ink, 0.22f);
             Quad(-width / 2 - edge, -mana - edge, width / 2 + edge, height + edge, Palette.Ink.WithAlpha(0.88f));
             float left = -width / 2, shield = 0f;
             for (int i = 0; i < u.Buffs.Count; i++) if (u.Buffs[i].Kind == BuffKind.Shield) shield += u.Buffs[i].Value;

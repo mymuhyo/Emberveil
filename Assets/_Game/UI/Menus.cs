@@ -205,7 +205,7 @@ namespace Emberveil
             var panel = UiKit.Panel(UiKit.Box(_settings, "Panel", UiKit.Center, Vector2.zero, new Vector2(1120, 900)), Palette.Panel);
             UiKit.Label(UiKit.Box(panel, "Title", UiKit.TopLeft, new Vector2(56, -30), new Vector2(500, 80)), "Settings", 62, Palette.Text, TextAlignmentOptions.Left, true);
             UiKit.IconButton(UiKit.Box(panel, "Close", UiKit.TopRight, new Vector2(-32, -30), Vector2.one * 80), "ui_check", Palette.Ember, CloseSettings, 22);
-            Choice(panel, 0, "Graphics", new[] { "Low", "Medium", "High" }, () => s.quality, v => s.quality = v);
+            Choice(panel, 0, "Graphics", new[] { "Low", "Medium", "High", "Ultra" }, () => s.quality, v => s.quality = v);
             Choice(panel, 1, "Frame rate", new[] { "30", "60", "90", "120" }, () => s.frameRate == 30 ? 0 : s.frameRate == 60 ? 1 : s.frameRate == 90 ? 2 : 3, v => s.frameRate = new[] { 30, 60, 90, 120 }[v]);
             Choice(panel, 2, "FPS counter", new[] { "Off", "On" }, () => s.showFps ? 1 : 0, v => s.showFps = v == 1);
             Choice(panel, 3, "Camera shake", new[] { "Off", "On" }, () => s.shake ? 1 : 0, v => s.shake = v == 1);

@@ -37,7 +37,7 @@ namespace Emberveil
         static SaveData Check(SaveData s)
         {
             if (s == null) return new SaveData();
-            s.quality = Mathf.Clamp(s.quality, 0, 2);
+            s.quality = Mathf.Clamp(s.quality, 0, 3);
             s.difficulty = Mathf.Clamp(s.difficulty, 0, 2);
             s.lastHero = Mathf.Clamp(s.lastHero, 0, 4);
             if (s.frameRate != 30 && s.frameRate != 60 && s.frameRate != 90 && s.frameRate != 120) s.frameRate = 60;

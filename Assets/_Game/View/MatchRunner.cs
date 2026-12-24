@@ -38,6 +38,7 @@ namespace Emberveil
             Paused = false;
             AddMissingViews();
             PlayerView = Player != null ? ViewOf(Player.Id) : null;
+            if (PlayerView != null) PlayerView.MarkAs(true);
             if (Rig == null) return;
             Rig.Target = PlayerView != null ? PlayerView.transform : null;
             Rig.Snap(PlayerView != null ? PlayerView.Position : Vector3.zero);

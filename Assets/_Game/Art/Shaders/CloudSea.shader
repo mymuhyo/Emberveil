@@ -21,6 +21,7 @@ Shader "Emberveil/CloudSea"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_fragment _ _EV_RICH _EV_ULTRA
             #include "EmberveilLighting.hlsl"
             TEXTURE2D(_Map); SAMPLER(sampler_Map);
             CBUFFER_START(UnityPerMaterial)
@@ -47,10 +48,21 @@ Shader "Emberveil/CloudSea"
             half4 Frag(Varyings i) : SV_Target
             {
                 half2 low = SAMPLE_TEXTURE2D(_Map, sampler_Map, i.uv.zw).rg, high = SAMPLE_TEXTURE2D(_Map, sampler_Map, i.uv.xy).rg;
-                half3 color = lerp(_Deep.rgb, Shade(low) * half3(0.72h, 0.70h, 0.84h), smoothstep(0.04h, 0.22h, low.r));
+                half3 lowShade = Shade(low), highShade = Shade(high);
+                #if defined(EV_RICH)
+                // Compare the height a step toward the sun: rising sides catch the light, far sides fall into shade.
+                const float2 sunward = float2(-0.022, 0.026);
+                half highSide = high.r - SAMPLE_TEXTURE2D(_Map, sampler_Map, i.uv.xy + sunward).r;
+                half lowSide = low.r - SAMPLE_TEXTURE2D(_Map, sampler_Map, i.uv.zw + sunward).r;
+                highShade = highShade * (1.0h + clamp(highSide * 2.2h, -0.45h, 0.35h)) + _Light.rgb * saturate(highSide * 1.6h) * 0.30h;
+                lowShade *= 1.0h + clamp(lowSide * 2.0h, -0.45h, 0.35h);
+                // The upper layer throws its shadow on the lower one.
+                lowShade *= 1.0h - 0.34h * smoothstep(0.12h, 0.34h, SAMPLE_TEXTURE2D(_Map, sampler_Map, i.uv.xy + float2(-0.034, 0.04)).r);
+                #endif
+                half3 color = lerp(_Deep.rgb, lowShade * half3(0.72h, 0.70h, 0.84h), smoothstep(0.04h, 0.22h, low.r));
                 // A soft dark edge under the upper layer separates it from the lower one.
                 color *= 1.0h - 0.18h * smoothstep(0.02h, 0.14h, high.r);
-                color = lerp(color, Shade(high), smoothstep(0.14h, 0.24h, high.r));
+                color = lerp(color, highShade, smoothstep(0.14h, 0.24h, high.r));
                 return half4(color, 1);
             }
             ENDHLSL
