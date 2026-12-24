@@ -26,6 +26,9 @@ namespace Emberveil.Sim
             return false;
         }
 
+        /// <summary>True while a unit in brush is out of the other team's sight.</summary>
+        public bool IsHidden(Unit u) => u.Alive && u.Brush >= 0 && !u.VisibleTo[1 - u.Team];
+
         void Reveal(Unit u) => u.RevealedUntil = Time + 1.2f;
     }
 }

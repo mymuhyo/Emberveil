@@ -70,11 +70,12 @@ namespace Emberveil
                 // Match the bar, whose size on screen follows the camera distance.
                 tag.Root.localScale = Vector3.one * (28f / _rig.Distance);
                 if (tag.ShownLevel != hero.Level) { tag.ShownLevel = hero.Level; tag.Level.SetText("{0}", hero.Level); }
-                string name = hero == _runner.Player ? "You" : hero.Hero.Name;
+                bool mine = hero == _runner.Player, hidden = mine && view.Hidden, spotted = mine && !hidden && hero.Brush >= 0;
+                string name = hidden ? "Hidden" : spotted ? "Spotted!" : mine ? "You" : hero.Hero.Name;
                 if (tag.ShownName == name) continue;
                 tag.ShownName = name;
                 tag.Name.text = name;
-                tag.Name.color = hero == _runner.Player ? Palette.Heal : Color.Lerp(Palette.Team(hero.Team), Color.white, 0.55f);
+                tag.Name.color = hidden ? Palette.Frost : spotted ? Palette.Danger : mine ? Palette.Heal : Color.Lerp(Palette.Team(hero.Team), Color.white, 0.55f);
             }
 
             for (int i = _live.Count - 1; i >= 0; i--)

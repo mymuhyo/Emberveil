@@ -56,12 +56,12 @@ namespace Emberveil.Sim
         /// <summary>Brush patches: units inside are hidden from enemies outside.</summary>
         public static readonly Disc[] Brush =
         {
-            new Disc(V(-12, 38), 2.4f), new Disc(V(12, 38), 2.4f),
-            new Disc(V(-12, -38), 2.4f), new Disc(V(12, -38), 2.4f),
-            new Disc(V(-10, 3.6f), 2.2f), new Disc(V(10, 3.6f), 2.2f),
-            new Disc(V(-10, -3.6f), 2.2f), new Disc(V(10, -3.6f), 2.2f),
-            new Disc(V(-25, 18), 2.4f), new Disc(V(25, 18), 2.4f),
-            new Disc(V(-25, -18), 2.4f), new Disc(V(25, -18), 2.4f),
+            new Disc(V(-12, 38), 3.0f), new Disc(V(12, 38), 3.0f),
+            new Disc(V(-12, -38), 3.0f), new Disc(V(12, -38), 3.0f),
+            new Disc(V(-10, 4.6f), 2.7f), new Disc(V(10, 4.6f), 2.7f),
+            new Disc(V(-10, -4.6f), 2.7f), new Disc(V(10, -4.6f), 2.7f),
+            new Disc(V(-25, 18), 3.0f), new Disc(V(25, 18), 3.0f),
+            new Disc(V(-25, -18), 3.0f), new Disc(V(25, -18), 3.0f),
         };
 
         /// <summary>Forest camp positions. The two centre isles hold the boss and the shrine keeper.</summary>

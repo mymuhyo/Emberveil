@@ -92,6 +92,7 @@ namespace Emberveil
             for (int i = Views.Count - 1; i >= 0; i--)
             {
                 UnitView view = Views[i];
+                view.Hidden = view.Unit.Team == ViewerTeam && Sim.IsHidden(view.Unit);
                 view.Refresh(alpha, Time.deltaTime, ViewerTeam, Time.time);
                 if (!view.Gone) continue;
                 Views.RemoveAt(i);

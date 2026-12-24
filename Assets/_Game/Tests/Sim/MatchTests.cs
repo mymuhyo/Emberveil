@@ -132,6 +132,38 @@ namespace Emberveil.Sim.Tests
         }
 
         [Test]
+        public void EnemiesCannotAttackAHeroHiddenInAnyBrush()
+        {
+            for (int i = 0; i < MapLayout.Brush.Length; i++)
+            {
+                Disc patch = MapLayout.Brush[i];
+                for (int phase = 0; phase < 2; phase++) Assert.IsTrue(MapLayout.IsGround(patch.Center, phase), $"brush {i} cannot be walked into");
+                var sim = Duel(Orrin, Tamsin);
+                Unit hider = sim.Heroes[0], hunter = sim.Heroes[1];
+                Vec2 hiding = patch.Center + new Vec2(0f, patch.Radius * 0.6f);
+                void Hold()
+                {
+                    hider.Position = hiding;
+                    hunter.Position = patch.Center + new Vec2(patch.Radius + 0.6f, 0f);
+                    hider.Input.Move = hunter.Input.Move = Vec2.Zero;
+                    hunter.Input.Attack = true;
+                }
+                Run(sim, 0.3f, Hold);
+                int hits = 0;
+                Run(sim, 3f, () => { Hold(); foreach (var e in sim.Events) if (e.Type == SimEventType.AttackHit && e.Target == hider.Id) hits++; });
+                Assert.IsTrue(sim.IsHidden(hider), $"brush {i} does not hide");
+                Assert.AreEqual(0, hits, $"attacked while hidden in brush {i}");
+
+                // Fighting back gives the hider away, and only for a moment.
+                Run(sim, 1.5f, () => { Hold(); hider.Input.Attack = true; hider.Position = patch.Center + new Vec2(patch.Radius * 0.9f, 0f); });
+                Assert.IsFalse(sim.IsHidden(hider), $"attacking from brush {i} should reveal");
+                hider.Input.Attack = false;
+                Run(sim, 2f, Hold);
+                Assert.IsTrue(sim.IsHidden(hider), $"brush {i} does not hide again");
+            }
+        }
+
+        [Test]
         public void BuyingAnItemChangesStats()
         {
             var sim = Duel(Brakka, Orrin);
