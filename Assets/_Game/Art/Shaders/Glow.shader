@@ -5,7 +5,7 @@ Shader "Emberveil/Glow"
     Properties
     {
         [HDR] _Color("Colour", Color) = (1,1,1,1)
-        [KeywordEnum(Dot, Star, Ring, Streak, Smoke, Slash, Scorch)] _Shape("Shape", Float) = 0
+        [KeywordEnum(Dot, Star, Ring, Streak, Smoke, Slash, Scorch, Shadow)] _Shape("Shape", Float) = 0
         _Cover("Cover", Range(0,1)) = 0.5
     }
     SubShader
@@ -18,7 +18,7 @@ Shader "Emberveil/Glow"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma shader_feature_local_fragment _SHAPE_DOT _SHAPE_STAR _SHAPE_RING _SHAPE_STREAK _SHAPE_SMOKE _SHAPE_SLASH _SHAPE_SCORCH
+            #pragma shader_feature_local_fragment _SHAPE_DOT _SHAPE_STAR _SHAPE_RING _SHAPE_STREAK _SHAPE_SMOKE _SHAPE_SLASH _SHAPE_SCORCH _SHAPE_SHADOW
             #include "EmberveilLighting.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
@@ -66,6 +66,9 @@ Shader "Emberveil/Glow"
                     half burnt = smoothstep(0.95, 0.35, r + ragged) * 0.62 * smoothstep(1.0, 0.6, i.uv.z);
                     half heat = crack * saturate(1.0 - i.uv.z * 1.7);
                     return half4(half3(0.05, 0.03, 0.08) * burnt + i.color.rgb * heat * 1.6, burnt * (1.0 - heat));
+                #elif defined(_SHAPE_SHADOW)
+                    half dark = smoothstep(1.0, 0.35, r) * i.color.a;
+                    return half4(i.color.rgb * dark, dark);
                 #else
                     shape = saturate(1.0 - r); shape *= shape;
                 #endif
@@ -77,7 +80,7 @@ Shader "Emberveil/Glow"
                 #endif
                 half amount = shape * i.color.a;
                 // White-hot middle, coloured edge.
-                half3 color = lerp(i.color.rgb, max(i.color.rgb, 1.25h * step(0.001h, dot(i.color.rgb, 1.0h))), core * 0.7h);
+                half3 color = lerp(i.color.rgb, max(i.color.rgb, 1.25h), core * 0.7h);
                 return half4(color * amount, amount * _Cover);
             }
             ENDHLSL

@@ -48,9 +48,9 @@ namespace Emberveil.EditorTools
             Glow("Puff", 4, 1f, 1f);
             Glow("GlowSlash", 5, 0.7f, 1.5f);
             Glow("Scorch", 6, 1f, 1f);
-            Glow("ContactShadow", 0, 1f, 1f);
+            Glow("ContactShadow", 7, 1f, 1f);
             var contact = Material("ContactShadow", "Emberveil/Glow");
-            contact.SetColor("_Color", new Color(0f, 0f, 0f, 1f));
+            contact.SetColor("_Color", new Color(0.10f, 0.06f, 0.22f, 0.55f));
             // Lantern pools are pure light: nothing behind them should darken.
             Glow("GlowPool", 0, 0f, 1.35f);
 
@@ -77,7 +77,7 @@ namespace Emberveil.EditorTools
             ice.SetColor("_Emission", new Color(0.05f, 0.20f, 0.34f));
         }
 
-        static readonly string[] GlowShapes = { "DOT", "STAR", "RING", "STREAK", "SMOKE", "SLASH", "SCORCH" };
+        static readonly string[] GlowShapes = { "DOT", "STAR", "RING", "STREAK", "SMOKE", "SLASH", "SCORCH", "SHADOW" };
 
         static void Glow(string name, int index, float cover, float strength)
         {

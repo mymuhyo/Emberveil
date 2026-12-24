@@ -42,7 +42,7 @@ namespace Emberveil
                 for (int k = 0; k < 4; k++)
                 {
                     float x = k < 2 ? -1f : 1f, z = k == 0 || k == 3 ? -1f : 1f;
-                    _vertices.Add(new Vector3(at.x + x * size, 0.03f, at.z + z * size));
+                    _vertices.Add(new Vector3(at.x + x * size, 0.05f, at.z + z * size));
                     _uv.Add(new Vector2(x * 0.5f + 0.5f, z * 0.5f + 0.5f));
                     _colors.Add(new Color32(255, 255, 255, 255));
                 }
