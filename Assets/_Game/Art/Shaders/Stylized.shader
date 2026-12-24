@@ -83,7 +83,7 @@ Shader "Emberveil/Stylized"
                 half edge = 1.0h - saturate(dot(GetWorldSpaceNormalizeViewDir(i.positionWS), normal));
                 color += _TeamColor.rgb * _TeamColor.a * edge * edge;
                 color += _Emission.rgb;
-                color = lerp(color, _Flash.rgb, _Flash.a);
+                color = lerp(color, _Flash.rgb, _Flash.a * (0.35h + 0.65h * edge));
                 if (_Dissolve > 0.001)
                     color += half3(3.0h, 1.3h, 0.4h) * step(EvNoise(i.positionWS.xz * 5.0 + i.positionWS.y * 4.0), _Dissolve + 0.07);
                 return half4(ApplyHaze(color, i.positionWS), 1);

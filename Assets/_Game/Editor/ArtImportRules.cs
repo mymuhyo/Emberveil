@@ -45,7 +45,7 @@ namespace Emberveil.EditorTools
             var importer = (TextureImporter)assetImporter;
             importer.maxTextureSize = 1024;
             importer.mipmapEnabled = true;
-            bool tiles = assetPath.EndsWith("clouds.png");
+            bool tiles = assetPath.EndsWith("clouds.png") || assetPath.EndsWith("ground.png");
             importer.wrapMode = tiles ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             importer.sRGBTexture = !tiles;
             var android = importer.GetPlatformTextureSettings("Android");

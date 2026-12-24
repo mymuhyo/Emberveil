@@ -11,6 +11,8 @@ namespace Emberveil.EditorTools
         readonly List<Color> _colors = new List<Color>();
         readonly List<int> _triangles = new List<int>();
         public Matrix4x4 Transform = Matrix4x4.identity;
+        /// <summary>Darkens everything below this height, so shapes sit on the ground instead of floating. Zero turns it off.</summary>
+        public float GroundShade;
 
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color)
         {
@@ -18,7 +20,34 @@ namespace Emberveil.EditorTools
             Vector3 n = Vector3.Cross(b - a, c - a).normalized;
             int i = _vertices.Count;
             _vertices.Add(a); _vertices.Add(b); _vertices.Add(c);
-            for (int k = 0; k < 3; k++) { _normals.Add(n); _colors.Add(color.linear); _triangles.Add(i + k); }
+            for (int k = 0; k < 3; k++) { _normals.Add(n); _colors.Add(Shaded(color.linear, _vertices[i + k].y)); _triangles.Add(i + k); }
+        }
+
+        Color Shaded(Color color, float height)
+        {
+            if (GroundShade <= 0f) return color;
+            float t = Mathf.SmoothStep(0f, 1f, height / GroundShade);
+            return color * Color.Lerp(new Color(0.52f, 0.46f, 0.66f), Color.white, t);
+        }
+
+        /// <summary>A flat-sided hoop lying around the Y axis.</summary>
+        public void Hoop(int sides, float inner, float outer, float y0, float y1, Color color, float from = 0f, float to = 360f)
+        {
+            for (int i = 0; i < sides; i++)
+            {
+                float a = Mathf.Lerp(from, to, i / (float)sides) * Mathf.Deg2Rad, b = Mathf.Lerp(from, to, (i + 1f) / sides) * Mathf.Deg2Rad;
+                Quad(Ring(a, inner, y1), Ring(b, inner, y1), Ring(b, outer, y1), Ring(a, outer, y1), color);
+                Quad(Ring(a, inner, y0), Ring(a, outer, y0), Ring(b, outer, y0), Ring(b, inner, y0), color);
+                Quad(Ring(a, outer, y0), Ring(a, outer, y1), Ring(b, outer, y1), Ring(b, outer, y0), color);
+                Quad(Ring(b, inner, y0), Ring(b, inner, y1), Ring(a, inner, y1), Ring(a, inner, y0), color);
+            }
+            if (to - from >= 359.9f) return;
+            foreach (float end in new[] { from, to })
+            {
+                float a = end * Mathf.Deg2Rad;
+                Quad(Ring(a, inner, y0), Ring(a, inner, y1), Ring(a, outer, y1), Ring(a, outer, y0), color);
+                Quad(Ring(a, outer, y0), Ring(a, outer, y1), Ring(a, inner, y1), Ring(a, inner, y0), color);
+            }
         }
 
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color) { Triangle(a, b, c, color); Triangle(a, c, d, color); }

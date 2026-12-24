@@ -75,6 +75,7 @@ namespace Emberveil
                 // Minions share one model, so their whole body carries the team colour.
                 if (unit.Kind == UnitKind.Minion) m.SetColor(BaseColor, Color.Lerp(Color.white, team, 0.8f) * 1.1f);
             }
+            foreach (var m in _materials) if (m.name.StartsWith("Team")) m.SetColor(BaseColor, team * 0.9f);
             if (_crystalMaterial != null)
             {
                 _crystalMaterial.SetColor(BaseColor, team);
@@ -195,7 +196,8 @@ namespace Emberveil
 
         public void OnHit(Color color, bool heavy)
         {
-            _flash = heavy ? 1f : 0.7f;
+            // Structures take hits all the time, so they only flicker.
+            _flash = Unit.IsStructure ? 0.3f : heavy ? 1f : 0.7f;
             _flashColor = color;
             _punch = heavy ? 1f : 0.5f;
         }

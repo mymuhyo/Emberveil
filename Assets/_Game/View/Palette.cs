@@ -9,10 +9,10 @@ namespace Emberveil
     public static class Palette
     {
         // World
-        public static readonly Color Grass = Hex(0x6FA85A), GrassDeep = Hex(0x3F7A5C), Path = Hex(0xCBAE93), PathEdge = Hex(0x94735F);
-        public static readonly Color Stone = Hex(0x8C84A6), Cliff = Hex(0x6B5A7E), CliffDeep = Hex(0x3A3157), Plaza = Hex(0xB7AFCB);
-        public static readonly Color CloudLight = Hex(0xFFE3D2), CloudMiddle = Hex(0xCDA9CB), CloudDark = Hex(0x8E7BB8), CloudDeep = Hex(0x43397C), SkyTop = Hex(0x5B5FA8), SkyHorizon = Hex(0xF6C9A4);
-        public static readonly Color Sun = Hex(0xFFE2B0), Shade = Hex(0x6E63A6), Rim = Hex(0xFFF0D0);
+        public static readonly Color Grass = Hex(0x639B4F), GrassDeep = Hex(0x2F6A57), Path = Hex(0xA08069), PathEdge = Hex(0x6B5148);
+        public static readonly Color Stone = Hex(0x8C84A6), Cliff = Hex(0x6B5A7E), CliffDeep = Hex(0x3A3157), Plaza = Hex(0xA39ABB);
+        public static readonly Color CloudLight = Hex(0xF0BFB4), CloudMiddle = Hex(0xA685BC), CloudDark = Hex(0x6C5CA3), CloudDeep = Hex(0x322A66), SkyTop = Hex(0x5B5FA8), SkyHorizon = Hex(0xF6C9A4);
+        public static readonly Color Sun = Hex(0xFFE2B0), Shade = Hex(0x5F56A0), Rim = Hex(0xFFF0D0);
 
         // Teams
         public static readonly Color Dawn = Hex(0x35B6E8), Dusk = Hex(0xF0553F), Neutral = Hex(0xE8B64C);
