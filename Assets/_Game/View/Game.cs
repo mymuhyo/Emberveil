@@ -187,6 +187,7 @@ namespace Emberveil
             _hero = hero;
             if (_display != null) Destroy(_display.gameObject);
             _display = UnitView.Create(UnitLook.Hero(hero).Prefab, transform);
+            UnitLook.ShowFullDetail(_display.gameObject, UnitLook.Hero(hero).Prefab);
             _display.Exhibit(UnitLook.Hero(hero), Stage + Vector3.up * 0.36f);
             Menus.ShowHero(hero);
         }

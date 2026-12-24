@@ -126,7 +126,7 @@ namespace Emberveil
             gameObject.SetActive(true);
             SetShown(true);
             if (_player == null) return;
-            if (Look.Spawn != null) PlayOnce(Look.Spawn, 1.6f); else _player.Play(ClipLibrary.Get(Look.Idle), 1f, 0f, true, Random.value);
+            if (Look.Spawn != null) PlayOnce(Look.Spawn, 1.6f); else _player.Play(ClipLibrary.Get(Look.Idle, Look.Body), 1f, 0f, true, Random.value);
         }
 
         /// <summary>Shows a hero on its own, outside a match, with a greeting move.</summary>
@@ -144,7 +144,7 @@ namespace Emberveil
         public void Pose()
         {
             _player.Tick(Time.deltaTime);
-            if (Time.time > _busyUntil) _player.Play(ClipLibrary.Get(Look.Idle), 1f, 0.3f);
+            if (Time.time > _busyUntil) _player.Play(ClipLibrary.Get(Look.Idle, Look.Body), 1f, 0.3f);
         }
 
         /// <summary>Called after each simulation step.</summary>
@@ -203,11 +203,11 @@ namespace Emberveil
             if (_player == null) return;
             _player.Tick(dt);
             bool moving = (_to - _from).sqrMagnitude > 1e-5f && Unit.DashTime <= 0f;
-            if (Unit.Stunned) { _player.Play(ClipLibrary.Get("Hit_B"), 0.35f, 0.08f); _busyUntil = 0f; return; }
+            if (Unit.Stunned) { _player.Play(ClipLibrary.Get("Hit_B", Look.Body), 0.35f, 0.08f); _busyUntil = 0f; return; }
             if (Time.time < _busyUntil && !(moving && Unit.CastingSlot < 0 && Unit.Windup <= 0f)) return;
-            if (Unit.RecallLeft > 0f) _player.Play(ClipLibrary.Get("Ranged_Magic_Spellcasting_Long"), 0.8f, 0.2f);
-            else if (moving) _player.Play(ClipLibrary.Get(Look.Run), Mathf.Clamp(Unit.MoveSpeed / Look.RunSpeed, 0.6f, 1.7f), 0.1f);
-            else _player.Play(ClipLibrary.Get(Look.Idle), 1f, 0.16f);
+            if (Unit.RecallLeft > 0f) _player.Play(ClipLibrary.Get("Ranged_Magic_Spellcasting_Long", Look.Body), 0.8f, 0.2f);
+            else if (moving) _player.Play(ClipLibrary.Get(Look.Run, Look.Body), Mathf.Clamp(Unit.MoveSpeed / Look.RunSpeed, 0.6f, 1.7f), 0.1f);
+            else _player.Play(ClipLibrary.Get(Look.Idle, Look.Body), 1f, 0.16f);
         }
 
         // ---- Reactions ---------------------------------------------------------------------
@@ -215,7 +215,7 @@ namespace Emberveil
         public void OnAttack(float period)
         {
             if (_player == null || Look.Attacks == null) return;
-            var clip = ClipLibrary.Get(Look.Attacks[_attackIndex++ % Look.Attacks.Length]);
+            var clip = ClipLibrary.Get(Look.Attacks[_attackIndex++ % Look.Attacks.Length], Look.Body);
             // Time the swing so it connects exactly when the simulation lands the hit.
             float speed = Look.AttackImpact * clip.length / Mathf.Max(0.05f, period * 0.28f);
             _player.Play(clip, speed, 0.07f, true);
@@ -225,7 +225,7 @@ namespace Emberveil
         public void OnCast(int slot, float castTime)
         {
             if (_player == null || Look.Casts == null) return;
-            var clip = ClipLibrary.Get(Look.Casts[slot]);
+            var clip = ClipLibrary.Get(Look.Casts[slot], Look.Body);
             float length = Mathf.Clamp(castTime * 2.4f, 0.4f, 0.95f);
             _player.Play(clip, clip.isLooping ? 1.4f : Mathf.Max(1f, clip.length / length), 0.06f, true);
             _busyUntil = Time.time + length;
@@ -234,7 +234,7 @@ namespace Emberveil
         public void PlayOnce(string name, float speed)
         {
             if (_player == null) return;
-            var clip = ClipLibrary.Get(name);
+            var clip = ClipLibrary.Get(name, Look.Body);
             _player.Play(clip, speed, 0.12f, true);
             _busyUntil = Time.time + clip.length / speed;
         }
@@ -252,7 +252,7 @@ namespace Emberveil
             _dying = true;
             _dissolve = 0f;
             foreach (var m in _materials) m.SetColor(Flash, Color.clear);
-            if (_player != null) _player.Play(ClipLibrary.Get(Look.Death), Unit.IsHero ? 1f : 1.6f, 0.08f, true);
+            if (_player != null) _player.Play(ClipLibrary.Get(Look.Death, Look.Body), Unit.IsHero ? 1f : 1.6f, 0.08f, true);
         }
 
         void TickDeath(float dt)

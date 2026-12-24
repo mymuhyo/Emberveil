@@ -12,6 +12,7 @@ Shader "Emberveil/Hero"
         _TopLight("Brightness At Head", Range(0,4)) = 2.3
         _FootLight("Brightness At Feet", Range(0,4)) = 1.15
         _Tall("Height In Metres", Float) = 2.55
+        _Vivid("Colour Strength", Range(0,3)) = 1.55
         [HDR] _GlowColor("Glow", Color) = (3,1.2,0.35,1)
         [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
         [HDR] _Emission("Emission", Color) = (0,0,0,0)
@@ -34,7 +35,7 @@ Shader "Emberveil/Hero"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor, _Emission, _TeamColor, _Flash, _GlowColor;
-            half _Rim, _Dissolve, _Mark, _Veil, _DetailStrength, _Shine, _TopLight, _FootLight, _Tall;
+            half _Rim, _Dissolve, _Mark, _Veil, _DetailStrength, _Shine, _TopLight, _FootLight, _Tall, _Vivid;
         CBUFFER_END
 
         void ClipDissolve(float3 positionWS)
@@ -86,7 +87,8 @@ Shader "Emberveil/Hero"
                     uint2 cell = (uint2)i.positionCS.xy & 3;
                     clip(pattern[cell.y][cell.x] - _Veil);
                 }
-                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
+                half3 albedo = SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, i.uv, -0.6).rgb * _BaseColor.rgb;
+                albedo = max(0, lerp(dot(albedo, half3(0.30h, 0.59h, 0.11h)), albedo, _Vivid));
                 // Brighten without washing out: light tones move less than dark ones.
                 albedo = albedo * i.paint / (1.0h + albedo * (i.paint - 1.0h));
                 half4 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_BaseMap, i.uv);
@@ -97,7 +99,8 @@ Shader "Emberveil/Hero"
                 half3 color = HeroLight(albedo, mask, i.positionWS, normal, _Rim, _Shine) + _GlowColor.rgb * mask.b;
 
                 half edge = 1.0h - saturate(dot(GetWorldSpaceNormalizeViewDir(i.positionWS), normal));
-                color += _TeamColor.rgb * _TeamColor.a * edge * edge;
+                // The outline already shows the team, so only the very edge is tinted.
+                color += _TeamColor.rgb * (_TeamColor.a * 0.45h * edge * edge * edge * edge);
                 color += _Emission.rgb;
                 color = lerp(color, _Flash.rgb, _Flash.a * (0.35h + 0.65h * edge));
                 if (_Dissolve > 0.001)

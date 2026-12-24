@@ -7,13 +7,15 @@ namespace Emberveil
     public sealed class UnitLook
     {
         public string Prefab;
+        /// <summary>Set for heroes whose body has its own versions of the clips.</summary>
+        public string Body;
         public float Scale = 1f, BarHeight = 2.9f, AttackImpact = 0.42f, RunSpeed = 5.2f;
         public string Idle = "Idle_A", Run = "Running_A", Death = "Death_A", Spawn;
         public string[] Attacks, Casts;
 
         static readonly UnitLook[] HeroLooks =
         {
-            new UnitLook { Prefab = "Characters/orrin", Scale = 1.08f, Idle = "Idle_A", Run = "Running_A",
+            new UnitLook { Prefab = "Characters/orrin", Body = "orrin", Scale = 1.14f, BarHeight = 3.6f, Idle = "Idle_A", Run = "Running_A",
                 Attacks = new[] { "Melee_1H_Attack_Slice_Diagonal", "Melee_1H_Attack_Chop" }, Casts = new[] { "Melee_Block_Attack", "Melee_Block", "Melee_1H_Attack_Jump_Chop" } },
             new UnitLook { Prefab = "Characters/brakka", Scale = 1.1f, Idle = "Melee_2H_Idle", Run = "Running_B",
                 Attacks = new[] { "Melee_2H_Attack_Slice", "Melee_2H_Attack_Chop" }, Casts = new[] { "Jump_Full_Short", "Melee_2H_Attack_Spinning", "Skeletons_Taunt" } },
@@ -33,7 +35,15 @@ namespace Emberveil
         static readonly UnitLook Boss = new UnitLook { Prefab = "Characters/boss", Scale = 2.2f, BarHeight = 5.6f, Idle = "Melee_2H_Idle", Run = "Walking_A", RunSpeed = 6f, Death = "Skeletons_Death", Spawn = "Skeletons_Awaken_Floor", Attacks = new[] { "Melee_2H_Attack_Chop", "Melee_2H_Attack_Slice" } };
         static readonly UnitLook Tower = new UnitLook { Prefab = "World/tower", BarHeight = 6.2f }, Guardian = new UnitLook { Prefab = "World/guardian", BarHeight = 7.4f }, Core = new UnitLook { Prefab = "World/core", BarHeight = 6.6f };
 
-        public static bool IsHero(string prefab) => System.Array.Exists(HeroLooks, look => look.Prefab == prefab);
+        /// <summary>Swaps a hero's light match body for the full one, for close-ups. Heroes without one stay as they are.</summary>
+        public static void ShowFullDetail(GameObject hero, string prefab)
+        {
+            var full = Resources.Load<Mesh>(prefab + "_full");
+            if (full != null) hero.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh = full;
+        }
+
+        public static bool IsHero(string prefab) => ForPrefab(prefab) != null;
+        public static UnitLook ForPrefab(string prefab) => System.Array.Find(HeroLooks, look => look.Prefab == prefab);
 
         public static UnitLook Hero(int index) => HeroLooks[index];
 

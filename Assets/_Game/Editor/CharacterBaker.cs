@@ -25,7 +25,6 @@ namespace Emberveil.EditorTools
 
         static readonly Recipe[] Recipes =
         {
-            new Recipe { Name = "orrin", Model = "Knight", Texture = "hero_orrin", RightHand = "sword_1handed", LeftHand = "shield_spikes_color", Skip = new[] { "HelmetVisor" } },
             new Recipe { Name = "brakka", Model = "Barbarian", Texture = "hero_brakka", RightHand = "axe_2handed" },
             new Recipe { Name = "sable", Model = "Rogue_Hooded", Texture = "hero_sable", RightHand = "dagger", LeftHand = "dagger" },
             new Recipe { Name = "ilyra", Model = "Mage", Texture = "hero_ilyra", RightHand = "staff" },
@@ -45,6 +44,7 @@ namespace Emberveil.EditorTools
             Directory.CreateDirectory(Art + "Materials/Characters");
             AssetDatabase.Refresh();
             foreach (var recipe in Recipes) Bake(recipe);
+            HeroBaker.BakeAll();
             AssetDatabase.SaveAssets();
         }
 
@@ -121,7 +121,7 @@ namespace Emberveil.EditorTools
         }
 
         /// <summary>The first simplified level within the budget, as a mesh of its own, so unused vertices are not animated either.</summary>
-        static Mesh Simplified(Mesh mesh, int budget)
+        public static Mesh Simplified(Mesh mesh, int budget)
         {
             MeshLodUtility.GenerateMeshLods(mesh, -1);
             int level = 0;
@@ -132,6 +132,9 @@ namespace Emberveil.EditorTools
             Vector3[] points = mesh.vertices, normals = mesh.normals;
             Vector2[] uv = mesh.uv;
             BoneWeight[] weights = mesh.boneWeights;
+            Vector4[] tangents = mesh.tangents;
+            var packed = new List<Vector3>();
+            mesh.GetUVs(1, packed);
             var moved = new Dictionary<int, int>();
             var keep = new List<int>();
             var triangles = new List<int>();
@@ -149,6 +152,8 @@ namespace Emberveil.EditorTools
             small.SetVertices(keep.Select(k => points[k]).ToList());
             small.SetNormals(keep.Select(k => normals[k]).ToList());
             small.SetUVs(0, keep.Select(k => uv[k]).ToList());
+            if (tangents.Length > 0) small.SetTangents(keep.Select(k => tangents[k]).ToList());
+            if (packed.Count > 0) small.SetUVs(1, keep.Select(k => packed[k]).ToList());
             small.boneWeights = keep.Select(k => weights[k]).ToArray();
             small.bindposes = mesh.bindposes;
             small.SetTriangles(triangles, 0);
@@ -157,13 +162,14 @@ namespace Emberveil.EditorTools
             return small;
         }
 
-        static void Attach(GameObject character, string slot, string weapon, Material fallback)
+        public static void Attach(GameObject character, string slot, string weapon, Material fallback, float size = 1f)
         {
             if (string.IsNullOrEmpty(weapon)) return;
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}Models/Weapons/{weapon}.fbx");
             Transform hand = character.GetComponentsInChildren<Transform>().First(t => t.name == slot);
             var held = Object.Instantiate(model, hand, false);
             held.name = weapon;
+            held.transform.localScale *= size;
             // Heroes' weapons share the body's recoloured texture; the rest keep their pack's colours.
             var material = fallback.name.StartsWith("minion") || fallback.name == "camp" || fallback.name == "shrine" || fallback.name == "boss" ? WeaponMaterial(weapon) : fallback;
             foreach (var r in held.GetComponentsInChildren<Renderer>()) r.sharedMaterial = material;
