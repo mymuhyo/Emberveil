@@ -83,6 +83,22 @@ namespace Emberveil.EditorTools
             Quad(P(-1, -1, 1), P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), color);
         }
 
+        /// <summary>Replaces an asset's shape in place, so references stay valid and the graphics card always gets the new data.</summary>
+        public static void Refill(Mesh existing, Mesh mesh)
+        {
+            string name = mesh.name;
+            existing.Clear();
+            existing.indexFormat = mesh.indexFormat;
+            existing.SetVertices(mesh.vertices);
+            existing.SetNormals(mesh.normals);
+            if (mesh.colors.Length > 0) existing.SetColors(mesh.colors);
+            if (mesh.uv.Length > 0) existing.SetUVs(0, mesh.uv);
+            existing.SetTriangles(mesh.triangles, 0);
+            existing.RecalculateBounds();
+            existing.name = name;
+            UnityEditor.EditorUtility.SetDirty(existing);
+        }
+
         public Mesh Build(string name)
         {
             var mesh = new Mesh { name = name };

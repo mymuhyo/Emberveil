@@ -30,6 +30,8 @@ namespace Emberveil
         public Vector3 Position => transform.position;
         public Vector3 Chest => transform.position + Vector3.up * (Look.BarHeight * 0.45f);
         public bool Gone { get; private set; }
+        /// <summary>How far the health bar is raised so it does not cover another one.</summary>
+        public float BarLift;
 
         public static UnitView Create(string prefab, Transform parent)
         {

@@ -41,9 +41,15 @@ namespace Emberveil.EditorTools
 
         static void BuildMaterials()
         {
-            string[] glow = { "Dot", "Star", "Ring", "Streak", "Smoke" };
-            for (int i = 0; i < 4; i++) Glow("Glow" + glow[i], i, glow[i], 1f, i == 1 ? 1.6f : 1.35f);
-            Glow("Puff", 4, "Smoke", 10f, 1f);
+            Glow("GlowDot", 0, 0.35f, 1.35f);
+            Glow("GlowStar", 1, 0.25f, 1.6f);
+            Glow("GlowRing", 2, 0.75f, 1.1f);
+            Glow("GlowStreak", 3, 0.55f, 1.35f);
+            Glow("Puff", 4, 1f, 1f);
+            Glow("GlowSlash", 5, 0.7f, 1.5f);
+            Glow("Scorch", 6, 1f, 1f);
+            // Lantern pools are pure light: nothing behind them should darken.
+            Glow("GlowPool", 0, 0f, 1.35f);
 
             string[] shapes = { "Circle", "Line", "Cone" };
             for (int i = 0; i < 3; i++)
@@ -61,15 +67,22 @@ namespace Emberveil.EditorTools
             shard.SetFloat("_VertexTint", 1f);
             shard.EnableKeyword("_VERTEX_TINT");
             shard.SetFloat("_Rim", 0.5f);
+            var ice = Material("Ice", "Emberveil/Stylized");
+            ice.SetFloat("_VertexTint", 1f);
+            ice.EnableKeyword("_VERTEX_TINT");
+            ice.SetFloat("_Rim", 1.4f);
+            ice.SetColor("_Emission", new Color(0.05f, 0.20f, 0.34f));
         }
 
-        static void Glow(string name, int index, string shape, float blend, float strength)
+        static readonly string[] GlowShapes = { "DOT", "STAR", "RING", "STREAK", "SMOKE", "SLASH", "SCORCH" };
+
+        static void Glow(string name, int index, float cover, float strength)
         {
             var m = Material(name, "Emberveil/Glow");
-            foreach (string s in new[] { "DOT", "STAR", "RING", "STREAK", "SMOKE" }) m.DisableKeyword("_SHAPE_" + s);
-            m.EnableKeyword("_SHAPE_" + shape.ToUpperInvariant());
+            foreach (string s in GlowShapes) m.DisableKeyword("_SHAPE_" + s);
+            m.EnableKeyword("_SHAPE_" + GlowShapes[index]);
             m.SetFloat("_Shape", index);
-            m.SetFloat("_Dst", blend);
+            m.SetFloat("_Cover", cover);
             m.SetColor("_Color", new Color(strength, strength, strength, 1f));
         }
 
@@ -95,6 +108,17 @@ namespace Emberveil.EditorTools
             arrow.Box(new Vector3(0f, -0.6f, 0f), new Vector3(0.26f, 0.32f, 0.03f), Color.white);
             SaveMesh(arrow.Build("arrow"));
 
+            // An ice spike standing on its base, slightly bent.
+            var spike = new MeshKit();
+            spike.Prism(5, 0.26f, 0.17f, 0f, 0.62f, new Color(0.78f, 0.86f, 1f));
+            spike.Transform = Matrix4x4.TRS(new Vector3(0f, 0.62f, 0f), Quaternion.Euler(0f, 0f, 9f), Vector3.one);
+            spike.Prism(5, 0.17f, 0f, 0f, 0.75f, Color.white);
+            SaveMesh(spike.Build("spike"));
+
+            // Flat crescents facing +Z with radius 1: u runs along the sweep, v from the inner to the outer edge.
+            SaveMesh(Crescent("slash", 150f, 0.42f));
+            SaveMesh(Crescent("spin", 330f, 0.45f));
+
             // A smooth unit-diameter sphere, light enough to use for every projectile and shield.
             var sphere = new Mesh { name = "orb" };
             const int rings = 10, sides = 16;
@@ -119,14 +143,33 @@ namespace Emberveil.EditorTools
             SaveMesh(sphere);
         }
 
+        static Mesh Crescent(string name, float degrees, float inner)
+        {
+            int steps = Mathf.CeilToInt(degrees / 10f);
+            var points = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var triangles = new List<int>();
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps, a = (0.5f - t) * degrees * Mathf.Deg2Rad;
+                for (int k = 0; k < 2; k++) { points.Add(new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a)) * (k == 0 ? inner : 1f)); uv.Add(new Vector2(t, k)); }
+                if (i < steps) triangles.AddRange(new[] { i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2 });
+            }
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(points);
+            mesh.SetNormals(points.Select(_ => Vector3.up).ToList());
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         static void SaveMesh(Mesh mesh)
         {
             string path = Out + "Meshes/" + mesh.name + ".asset";
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (existing == null) { AssetDatabase.CreateAsset(mesh, path); return; }
-            string name = mesh.name;
-            EditorUtility.CopySerialized(mesh, existing);
-            existing.name = name;
+            MeshKit.Refill(existing, mesh);
         }
 
         static void BuildFonts()

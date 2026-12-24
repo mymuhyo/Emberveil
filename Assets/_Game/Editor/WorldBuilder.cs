@@ -30,6 +30,7 @@ namespace Emberveil.EditorTools
             BuildStructures();
             BuildGround(world);
             BuildClouds(world);
+            BuildHorizon(world);
             BuildBridges(world);
             BuildNature(world);
             BuildLanterns(world);
@@ -191,6 +192,31 @@ namespace Emberveil.EditorTools
                 m.SetFloat("_Scale", 0.0125f); m.SetFloat("_Speed", 0.0035f);
             }), false);
             clouds.transform.position = new Vector3(0f, -15f, 0f);
+        }
+
+        /// <summary>A painted evening sky far behind the arena. Only the low menu cameras ever see it.</summary>
+        static void BuildHorizon(Transform world)
+        {
+            (float Y, Color Color)[] bands = { (-60f, Palette.CloudDark), (-4f, Palette.CloudMiddle), (3f, Palette.SkyHorizon), (14f, Color.Lerp(Palette.SkyHorizon, Palette.SkyTop, 0.55f)), (34f, Palette.SkyTop), (80f, Palette.CloudDeep) };
+            var points = new List<Vector3>(); var colors = new List<Color>(); var triangles = new List<int>();
+            const int sides = 24;
+            for (int i = 0; i <= sides; i++)
+                foreach (var band in bands)
+                {
+                    float a = Mathf.Lerp(-20f, 200f, i / (float)sides) * Mathf.Deg2Rad;
+                    points.Add(new Vector3(Mathf.Cos(a) * 125f, band.Y, Mathf.Sin(a) * 90f));
+                    colors.Add(band.Color.linear);
+                }
+            for (int i = 0; i < sides; i++)
+                for (int k = 0; k + 1 < bands.Length; k++)
+                {
+                    int a = i * bands.Length + k, b = a + bands.Length;
+                    triangles.AddRange(new[] { a, a + 1, b + 1, a, b + 1, b });
+                }
+            var mesh = new Mesh { name = "horizon" };
+            mesh.SetVertices(points); mesh.SetNormals(points.Select(_ => Vector3.up).ToList()); mesh.SetColors(colors); mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            Spawn(world, "Horizon", Save(mesh, "horizon"), Material("Horizon", "Emberveil/Sky", _ => { }), false).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
         static void BuildBridges(Transform world)
@@ -498,6 +524,20 @@ namespace Emberveil.EditorTools
             gem.Transform = Matrix4x4.Rotate(Quaternion.Euler(-20f, 0f, 24f));
             gem.Hoop(20, 1.55f, 1.64f, -0.05f, 0.05f, new Color(0.8f, 0.8f, 0.8f), 60f, 330f);
             SaveStructure("core", core, cloth, gem, 3.5f);
+
+            // The stand heroes pose on in the hero select.
+            var stand = new MeshKit { GroundShade = 0.3f };
+            stand.Prism(16, 2.0f, 1.9f, 0f, 0.16f, Dark);
+            stand.Prism(16, 1.65f, 1.55f, 0.16f, 0.34f, Mid);
+            stand.Hoop(16, 1.30f, 1.55f, 0.34f, 0.40f, Trim);
+            stand.Prism(16, 1.32f, 1.30f, 0.34f, 0.36f, Light);
+            var shine = new MeshKit();
+            shine.Hoop(24, 1.68f, 1.78f, 0.15f, 0.20f, Color.white);
+            var root = new GameObject("pedestal");
+            Spawn(root.transform, "Body", Save(stand.Build("pedestal"), "pedestal"), VertexMaterial("Structure", Color.white, 0.35f), false);
+            Spawn(root.transform, "Shine", Save(shine.Build("pedestal_shine"), "pedestal_shine"), VertexMaterial("Lamp", Color.white, 0f, Palette.Ember * 1.5f), false);
+            PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "pedestal.prefab");
+            Object.DestroyImmediate(root);
         }
 
         /// <summary>Small shards that circle with the main crystal.</summary>
@@ -567,7 +607,7 @@ namespace Emberveil.EditorTools
             var root = Child(world, "Lanterns");
             Spawn(root, "Posts", Save(posts.Build("lantern_posts"), "lantern_posts"), VertexMaterial("Structure", Color.white, 0.35f), true);
             Spawn(root, "Lamps", Save(lamps.Build("lantern_lamps"), "lantern_lamps"), VertexMaterial("Lamp", Color.white, 0f, Palette.Ember * 1.5f), true);
-            var glow = Spawn(root, "Light", Save(light, "lantern_light"), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Resources/Materials/GlowDot.mat"), true);
+            var glow = Spawn(root, "Light", Save(light, "lantern_light"), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Resources/Materials/GlowPool.mat"), true);
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>()) if (r.name != "Posts") r.shadowCastingMode = ShadowCastingMode.Off;
             glow.GetComponent<MeshRenderer>().receiveShadows = false;
         }
@@ -634,17 +674,8 @@ namespace Emberveil.EditorTools
             Saved.Add(path);
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (existing == null) { AssetDatabase.CreateAsset(mesh, path); return mesh; }
-            // Refill the asset in place: scenes keep their reference, and the graphics card always gets the new shape.
-            existing.Clear();
-            existing.indexFormat = mesh.indexFormat;
-            existing.SetVertices(mesh.vertices);
-            existing.SetNormals(mesh.normals);
-            if (mesh.colors.Length > 0) existing.SetColors(mesh.colors);
-            if (mesh.uv.Length > 0) existing.SetUVs(0, mesh.uv);
-            existing.SetTriangles(mesh.triangles, 0);
-            existing.RecalculateBounds();
-            existing.name = name;
-            EditorUtility.SetDirty(existing);
+            mesh.name = name;
+            MeshKit.Refill(existing, mesh);
             return existing;
         }
 

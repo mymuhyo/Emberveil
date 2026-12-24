@@ -18,7 +18,7 @@ namespace Emberveil
         public static readonly Color Dawn = Hex(0x35B6E8), Dusk = Hex(0xF0553F), Neutral = Hex(0xE8B64C);
 
         // Magic and feedback
-        public static readonly Color Ember = Hex(0xFF9A3C), Frost = Hex(0x8FE3FF), Bell = Hex(0xF7D774), Shadow = Hex(0x9A6BFF), Gale = Hex(0x9BF0C0);
+        public static readonly Color Ember = Hex(0xFF9A3C), Frost = Hex(0x6FD6FF), Bell = Hex(0xFFC93D), Shadow = Hex(0xA45CFF), Gale = Hex(0x52E08F), Cinder = Hex(0xFF5B2E), Night = Hex(0x3B2470);
         public static readonly Color Heal = Hex(0x7BE07A), Gold = Hex(0xFFD35A), Mana = Hex(0x4F8DF5), Danger = Hex(0xFF4B4B);
 
         // Interface

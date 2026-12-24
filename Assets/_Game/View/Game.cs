@@ -27,6 +27,7 @@ namespace Emberveil
         Tutorial _tutorial;
         CanvasGroup _hudGroup;
         UnitView _display;
+        GameObject _pedestal;
         int _hero;
 
         /// <summary>When set before a match starts, a bot plays the hero on screen.</summary>
@@ -125,7 +126,13 @@ namespace Emberveil
             else if (Current == Screen.Title) Application.Quit();
         }
 
-        void OnApplicationPause(bool paused) { if (paused && Current == Screen.Match) Pause(); }
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused) return;
+            // Android may close the app while it is in the background, so nothing should wait to be saved.
+            SaveData.Current.Write();
+            if (Current == Screen.Match) Pause();
+        }
 
         // ---- Screens -----------------------------------------------------------------------
 
@@ -144,6 +151,7 @@ namespace Emberveil
             _fx.Clear();
             _tutorial.Stop();
             if (_display != null) { Destroy(_display.gameObject); _display = null; }
+            if (_pedestal != null) { Destroy(_pedestal); _pedestal = null; }
         }
 
         void EnterTitle()
@@ -164,7 +172,8 @@ namespace Emberveil
             LeaveMatch();
             Current = Screen.Select;
             ShowHud(false);
-            _rig.Pose(Stage + new Vector3(1.75f, 2.1f, -7.4f), Stage + new Vector3(1.75f, 1.35f, 0f), 30f, true);
+            _rig.Pose(Stage + new Vector3(1.5f, 2.5f, -9.4f), Stage + new Vector3(1.5f, 0.98f, 0f), 30f, true);
+            _pedestal = Instantiate(Resources.Load<GameObject>("World/pedestal"), Stage, Quaternion.identity, transform);
             Menus.ShowSelect(_hero);
             ChooseHero(_hero);
             Sfx.Music("music_title");
@@ -175,7 +184,7 @@ namespace Emberveil
             _hero = hero;
             if (_display != null) Destroy(_display.gameObject);
             _display = UnitView.Create(UnitLook.Hero(hero).Prefab, transform);
-            _display.Exhibit(UnitLook.Hero(hero), Stage);
+            _display.Exhibit(UnitLook.Hero(hero), Stage + Vector3.up * 0.36f);
             Menus.ShowHero(hero);
         }
 

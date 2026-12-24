@@ -16,6 +16,7 @@ namespace Emberveil
         readonly List<Color32> _colors = new List<Color32>();
         readonly List<int> _triangles = new List<int>();
         Vector3 _right, _up, _origin;
+        readonly List<UnitView> _heroes = new List<UnitView>();
 
         void Awake()
         {
@@ -34,6 +35,7 @@ namespace Emberveil
             {
                 _right = Camera.transform.right;
                 _up = Camera.transform.up;
+                Separate();
                 foreach (var view in Runner.Views) if (view.Shown && view.Unit.Alive) Draw(view);
             }
             _mesh.Clear();
@@ -43,6 +45,29 @@ namespace Emberveil
             _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1000f);
         }
 
+        /// <summary>Raises hero bars that would overlap. The player's own bar never moves.</summary>
+        void Separate()
+        {
+            const float width = 2.75f, height = 0.74f;
+            _heroes.Clear();
+            foreach (var view in Runner.Views) if (view.Unit.IsHero && view.Shown && view.Unit.Alive) _heroes.Add(view);
+            _heroes.Sort((a, b) => a == Runner.PlayerView ? -1 : b == Runner.PlayerView ? 1 : Height(a).CompareTo(Height(b)));
+            for (int i = 0; i < _heroes.Count; i++)
+            {
+                UnitView view = _heroes[i];
+                float x = Vector3.Dot(view.Position, _right), y = Height(view), lift = 0f;
+                for (int pass = 0; pass < 3; pass++)
+                    for (int k = 0; k < i; k++)
+                    {
+                        float gap = y + lift - Height(_heroes[k]) - _heroes[k].BarLift;
+                        if (Mathf.Abs(x - Vector3.Dot(_heroes[k].Position, _right)) < width && gap > -height && gap < height) lift += height - gap;
+                    }
+                view.BarLift = Mathf.MoveTowards(view.BarLift, Mathf.Min(lift, 3f), Time.deltaTime * 6f);
+            }
+        }
+
+        float Height(UnitView view) => Vector3.Dot(view.Position + Vector3.up * view.Look.BarHeight, _up);
+
         void Draw(UnitView view)
         {
             Unit u = view.Unit;
@@ -51,7 +76,7 @@ namespace Emberveil
             Color team = mine ? Palette.Heal : Palette.Team(u.Team);
             float width = u.IsHero ? 2.5f : u.Kind == UnitKind.Boss ? 4f : u.IsStructure ? 3f : u.IsMonster ? 2.2f : 1.15f;
             float height = u.IsHero ? 0.27f : u.IsStructure || u.Kind == UnitKind.Boss ? 0.24f : 0.13f;
-            _origin = view.Position + Vector3.up * view.Look.BarHeight;
+            _origin = view.Position + Vector3.up * view.Look.BarHeight + _up * view.BarLift;
 
             float mana = u.IsHero ? 0.11f : 0f, edge = u.IsHero ? 0.055f : 0.035f;
             Quad(-width / 2 - edge, -mana - edge, width / 2 + edge, height + edge, Palette.Ink.WithAlpha(0.88f));
