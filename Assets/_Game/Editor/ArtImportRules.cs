@@ -18,6 +18,8 @@ namespace Emberveil.EditorTools
             importer.importCameras = importer.importLights = importer.importBlendShapes = false;
             importer.meshCompression = ModelImporterMeshCompression.Low;
             importer.isReadable = false;
+            // Weapons are small on screen, so they drop to simpler shapes with distance.
+            importer.generateMeshLods = assetPath.StartsWith(Models + "Weapons/");
 
             bool character = assetPath.StartsWith(Models + "Characters/"), animation = assetPath.StartsWith(Models + "Animations/");
             importer.animationType = character || animation ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;

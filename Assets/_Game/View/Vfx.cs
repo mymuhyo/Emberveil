@@ -118,8 +118,13 @@ namespace Emberveil
 
         public void Clear()
         {
-            foreach (var ps in new[] { _dots, _sparks, _stars, _rings, _glows, _puffs, _shards, _slashes, _spins, _scorches, _spikes, _motes }) ps.Clear();
+            foreach (var ps in All) ps.Clear();
         }
+
+        ParticleSystem[] All => new[] { _dots, _sparks, _stars, _rings, _glows, _puffs, _shards, _slashes, _spins, _scorches, _spikes, _motes };
+
+        /// <summary>Draws one speck of every effect, so the graphics driver prepares them now instead of during the first fight.</summary>
+        public void WarmUp(Vector3 at) { foreach (var ps in All) Emit(ps, at, Vector3.zero, Color.white.WithAlpha(0.02f), 0.02f, 0.3f); }
 
         // ---- Building blocks ---------------------------------------------------------------
 

@@ -54,6 +54,7 @@ namespace Emberveil
             _fx.Rig = _rig;
             effects.SetActive(true);
 
+            Child("Contact Shadows").AddComponent<ContactShadows>().Runner = Runner;
             _bars = Child("Bars").AddComponent<BarsRenderer>();
             _bars.Runner = Runner;
             _bars.Camera = _rig.Camera;
@@ -163,6 +164,7 @@ namespace Emberveil
             Sfx.Listener = Vector3.up * 1000f;
             Runner.Begin(new MatchConfig { Seed = Random.Range(1, 100000) });
             Runner.FastForward(50f);
+            _fx.WarmUp(new Vector3(Mathf.Sin(Time.time * 0.045f) * 26f + 5f, 0.5f, 1.5f));
             Menus.ShowTitle();
             Sfx.Music("music_title");
         }

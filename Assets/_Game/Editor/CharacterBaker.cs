@@ -19,6 +19,8 @@ namespace Emberveil.EditorTools
             public string Name, Model, Texture, RightHand, LeftHand;
             public Color Tint = Color.white;
             public string[] Skip = new string[0];
+            /// <summary>Most triangles the body may have. Zero keeps full detail up close and simplifies with distance.</summary>
+            public int Budget;
         }
 
         static readonly Recipe[] Recipes =
@@ -28,10 +30,10 @@ namespace Emberveil.EditorTools
             new Recipe { Name = "sable", Model = "Rogue_Hooded", Texture = "hero_sable", RightHand = "dagger", LeftHand = "dagger" },
             new Recipe { Name = "ilyra", Model = "Mage", Texture = "hero_ilyra", RightHand = "staff" },
             new Recipe { Name = "tamsin", Model = "Ranger", Texture = "hero_tamsin", LeftHand = "bow_withString" },
-            new Recipe { Name = "minion_blade", Model = "Skeleton_Warrior", Texture = "skeleton_texture", RightHand = "Skeleton_Blade", LeftHand = "Skeleton_Shield_Small_A" },
-            new Recipe { Name = "minion_archer", Model = "Skeleton_Mage", Texture = "skeleton_texture", RightHand = "Skeleton_Staff" },
-            new Recipe { Name = "minion_brute", Model = "Skeleton_Minion", Texture = "skeleton_texture", RightHand = "Skeleton_Axe", LeftHand = "Skeleton_Shield_Large_A" },
-            new Recipe { Name = "camp", Model = "Skeleton_Rogue", Texture = "skeleton_texture", RightHand = "Skeleton_Axe", Tint = new Color(0.62f, 0.95f, 0.70f) },
+            new Recipe { Name = "minion_blade", Model = "Skeleton_Warrior", Texture = "skeleton_texture", RightHand = "Skeleton_Blade", LeftHand = "Skeleton_Shield_Small_A", Budget = 2200 },
+            new Recipe { Name = "minion_archer", Model = "Skeleton_Mage", Texture = "skeleton_texture", RightHand = "Skeleton_Staff", Budget = 2200 },
+            new Recipe { Name = "minion_brute", Model = "Skeleton_Minion", Texture = "skeleton_texture", RightHand = "Skeleton_Axe", LeftHand = "Skeleton_Shield_Large_A", Budget = 2600 },
+            new Recipe { Name = "camp", Model = "Skeleton_Rogue", Texture = "skeleton_texture", RightHand = "Skeleton_Axe", Tint = new Color(0.62f, 0.95f, 0.70f), Budget = 3000 },
             new Recipe { Name = "shrine", Model = "Skeleton_Mage", Texture = "skeleton_texture", RightHand = "Skeleton_Staff", Tint = new Color(0.60f, 0.92f, 1f) },
             new Recipe { Name = "boss", Model = "Skeleton_Warrior", Texture = "skeleton_texture", RightHand = "axe_2handed", Tint = new Color(1f, 0.66f, 0.50f) },
         };
@@ -89,6 +91,8 @@ namespace Emberveil.EditorTools
             combined.uv2 = null;
             combined.tangents = null;
             combined.RecalculateBounds();
+            if (recipe.Budget > 0) combined = Simplified(combined, recipe.Budget);
+            else MeshLodUtility.GenerateMeshLods(combined, 4);
             string meshPath = $"{Output}{recipe.Name}_mesh.asset";
             AssetDatabase.DeleteAsset(meshPath);
             AssetDatabase.CreateAsset(combined, meshPath);
@@ -113,6 +117,43 @@ namespace Emberveil.EditorTools
 
             PrefabUtility.SaveAsPrefabAsset(instance, $"{Output}{recipe.Name}.prefab");
             Object.DestroyImmediate(instance);
+        }
+
+        /// <summary>The first simplified level within the budget, as a mesh of its own, so unused vertices are not animated either.</summary>
+        static Mesh Simplified(Mesh mesh, int budget)
+        {
+            MeshLodUtility.GenerateMeshLods(mesh, -1);
+            int level = 0;
+            while (level < mesh.lodCount - 1 && mesh.GetLod(0, level).indexCount / 3 > budget) level++;
+            MeshLodRange range = mesh.GetLod(0, level);
+            int start = (int)mesh.GetIndexStart(0) + (int)range.indexStart;
+
+            Vector3[] points = mesh.vertices, normals = mesh.normals;
+            Vector2[] uv = mesh.uv;
+            BoneWeight[] weights = mesh.boneWeights;
+            var moved = new Dictionary<int, int>();
+            var keep = new List<int>();
+            var triangles = new List<int>();
+            using (var data = MeshUtility.AcquireReadOnlyMeshData(mesh))
+            {
+                bool wide = data[0].indexFormat == UnityEngine.Rendering.IndexFormat.UInt32;
+                for (int i = 0; i < range.indexCount; i++)
+                {
+                    int old = wide ? (int)data[0].GetIndexData<uint>()[start + i] : data[0].GetIndexData<ushort>()[start + i];
+                    if (!moved.TryGetValue(old, out int index)) { moved[old] = index = keep.Count; keep.Add(old); }
+                    triangles.Add(index);
+                }
+            }
+            var small = new Mesh { name = mesh.name };
+            small.SetVertices(keep.Select(k => points[k]).ToList());
+            small.SetNormals(keep.Select(k => normals[k]).ToList());
+            small.SetUVs(0, keep.Select(k => uv[k]).ToList());
+            small.boneWeights = keep.Select(k => weights[k]).ToArray();
+            small.bindposes = mesh.bindposes;
+            small.SetTriangles(triangles, 0);
+            small.RecalculateBounds();
+            Debug.Log($"{mesh.name}: {mesh.GetLod(0, 0).indexCount / 3} to {triangles.Count / 3} triangles, {points.Length} to {keep.Count} vertices");
+            return small;
         }
 
         static void Attach(GameObject character, string slot, string weapon, Material fallback)

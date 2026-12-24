@@ -77,7 +77,7 @@ Shader "Emberveil/Glow"
                 #endif
                 half amount = shape * i.color.a;
                 // White-hot middle, coloured edge.
-                half3 color = lerp(i.color.rgb, max(i.color.rgb, 1.25h), core * 0.7h);
+                half3 color = lerp(i.color.rgb, max(i.color.rgb, 1.25h * step(0.001h, dot(i.color.rgb, 1.0h))), core * 0.7h);
                 return half4(color * amount, amount * _Cover);
             }
             ENDHLSL

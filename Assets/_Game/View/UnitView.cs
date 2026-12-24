@@ -83,6 +83,8 @@ namespace Emberveil
                 _crystalMaterial.SetColor(BaseColor, team);
                 _crystalMaterial.SetColor(Emission, team * 1.1f);
             }
+            if (unit.Kind == UnitKind.Minion)
+                foreach (var r in _renderers) r.shadowCastingMode = GraphicsTier.RealMinionShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
             gameObject.SetActive(true);
             SetShown(true);
             if (_player == null) return;

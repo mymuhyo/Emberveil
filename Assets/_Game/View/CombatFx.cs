@@ -47,6 +47,8 @@ namespace Emberveil
 
         void OnDestroy() { if (Runner != null) Runner.Happened -= React; }
 
+        public void WarmUp(Vector3 at) => _fx.WarmUp(at);
+
         public void Clear()
         {
             foreach (var shot in _shots.Values) Retire(shot);
