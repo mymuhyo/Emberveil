@@ -89,6 +89,46 @@ half3 StylizedLight(half3 albedo, float3 positionWS, half3 normalWS, half rimStr
     return color;
 }
 
+// Light for detailed characters. mask: r = metal, g = soft shade, a = smoothness.
+half3 HeroLight(half3 albedo, half4 mask, float3 positionWS, half3 normalWS, half rimStrength, half shine)
+{
+    #if defined(_EV_ULTRA)
+    Light sun = GetMainLight();
+    sun.shadowAttenuation = WideShadow(positionWS);
+    #else
+    Light sun = GetMainLight(TransformWorldToShadowCoord(positionWS, false), true, false);
+    #endif
+    #if defined(EV_RICH)
+    sun.shadowAttenuation *= CloudShade(positionWS);
+    #endif
+    half metal = mask.r, shade = mask.g, rough = max(0.16h, 1.0h - mask.a);
+    half3 viewWS = GetWorldSpaceNormalizeViewDir(positionWS);
+    half facing = dot(normalWS, sun.direction);
+    half lit = smoothstep(-0.15h, 0.75h, facing) * sun.shadowAttenuation;
+    half3 diffuse = albedo * (1.0h - 0.62h * metal), gloss = lerp(half3(0.04h, 0.04h, 0.04h), albedo, metal);
+    half3 color = diffuse * lerp(_EvShade.rgb * shade, sun.color * (0.55h + 0.45h * shade), lit);
+    color += diffuse * saturate(normalWS.y) * 0.14h * shade;
+
+    // The sun's highlight.
+    half3 halfway = normalize(sun.direction + viewWS);
+    half nh = saturate(dot(normalWS, halfway)), a2 = rough * rough * rough * rough, d = nh * nh * (a2 - 1.0h) + 1.0h;
+    half spark = a2 / max(1e-3h, d * d * 4.0h * (0.25h + rough * 0.75h));
+    color += gloss * sun.color * (min(spark, 6.0h) * saturate(facing * 1.4h + 0.1h) * sun.shadowAttenuation * shine);
+
+    // What metal mirrors: bright warm sky above, violet clouds below. Cheaper than a real reflection and always on palette.
+    half up = reflect(-viewWS, normalWS).y;
+    half3 around = lerp(_EvHaze.rgb * 0.34h, half3(1.02h, 0.95h, 0.86h), smoothstep(-0.55h + rough * 0.2h, 0.85h, up));
+    half edge = pow(1.0h - saturate(dot(viewWS, normalWS)), 4.0h);
+    color += around * (gloss + edge * 0.25h * mask.a) * (shade * shine * (0.45h + 0.55h * lit));
+
+    half rim = pow(1.0h - saturate(dot(viewWS, normalWS)), 3.0h) * saturate(normalWS.y * 0.6h + 0.5h);
+    color += _EvRim.rgb * rim * rimStrength * shade * (0.35h + 0.65h * lit);
+    #if defined(EV_RICH)
+    color += SkillLight(albedo, positionWS, normalWS);
+    #endif
+    return color;
+}
+
 half3 ApplyHaze(half3 color, float3 positionWS)
 {
     half low = saturate((_EvHazeRange.x - positionWS.y) / max(0.01, _EvHazeRange.x - _EvHazeRange.y));
