@@ -74,6 +74,8 @@ namespace Emberveil
         public void Hint(string text) { _hint.text = text; _hintUntil = Time.unscaledTime + 1.3f; Sfx.Ui("deny", 0.5f); }
         public void Tip(string text, float seconds) { _tip.text = text; _tipUntil = Time.unscaledTime + seconds; Sfx.Ui("tip", 0.7f); }
         public void HideTip() => _tipUntil = 0f;
+        /// <summary>The tip on screen now, or an empty string.</summary>
+        public string CurrentTip => Time.unscaledTime < _tipUntil ? _tip.text : "";
 
         void Say(string text, Color color, string sound = "announce") { if (_queue.Count < 4) _queue.Enqueue(new Message { Text = text, Color = color, Sound = sound }); }
 
