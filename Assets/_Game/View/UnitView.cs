@@ -30,6 +30,8 @@ namespace Emberveil
         public Vector3 Position => transform.position;
         public Vector3 Chest => transform.position + Vector3.up * (Look.BarHeight * 0.45f);
         public bool Gone { get; private set; }
+        /// <summary>How far the health bar is raised so it does not cover another one.</summary>
+        public float BarLift;
 
         public static UnitView Create(string prefab, Transform parent)
         {
@@ -75,11 +77,14 @@ namespace Emberveil
                 // Minions share one model, so their whole body carries the team colour.
                 if (unit.Kind == UnitKind.Minion) m.SetColor(BaseColor, Color.Lerp(Color.white, team, 0.8f) * 1.1f);
             }
+            foreach (var m in _materials) if (m.name.StartsWith("Team")) m.SetColor(BaseColor, team * 0.9f);
             if (_crystalMaterial != null)
             {
                 _crystalMaterial.SetColor(BaseColor, team);
                 _crystalMaterial.SetColor(Emission, team * 1.1f);
             }
+            if (unit.Kind == UnitKind.Minion)
+                foreach (var r in _renderers) r.shadowCastingMode = GraphicsTier.RealMinionShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
             gameObject.SetActive(true);
             SetShown(true);
             if (_player == null) return;
@@ -195,7 +200,8 @@ namespace Emberveil
 
         public void OnHit(Color color, bool heavy)
         {
-            _flash = heavy ? 1f : 0.7f;
+            // Structures take hits all the time, so they only flicker.
+            _flash = Unit.IsStructure ? 0.3f : heavy ? 1f : 0.7f;
             _flashColor = color;
             _punch = heavy ? 1f : 0.5f;
         }

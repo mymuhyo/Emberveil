@@ -26,6 +26,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Cover: 0.55
     - _Dst: 1
     - _Shape: 3
     m_Colors:

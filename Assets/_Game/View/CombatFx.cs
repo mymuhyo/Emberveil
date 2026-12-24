@@ -33,7 +33,7 @@ namespace Emberveil
         readonly List<Later> _later = new List<Later>();
         readonly Dictionary<int, Transform> _bubbles = new Dictionary<int, Transform>();
         Mesh _arrow, _orb;
-        float _ambient;
+        float _ambient, _drift;
 
         static readonly int ColorId = Shader.PropertyToID("_Color"), BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_Emission");
 
@@ -46,6 +46,8 @@ namespace Emberveil
         }
 
         void OnDestroy() { if (Runner != null) Runner.Happened -= React; }
+
+        public void WarmUp(Vector3 at) => _fx.WarmUp(at);
 
         public void Clear()
         {
@@ -70,6 +72,17 @@ namespace Emberveil
             }
             UpdateShots();
             UpdateAuras();
+            Drift();
+        }
+
+        /// <summary>Embers float through the air around whatever the camera is looking at.</summary>
+        void Drift()
+        {
+            _drift -= Time.deltaTime;
+            if (_drift > 0f) return;
+            _drift = 0.16f;
+            Vector3 at = Rig.Focus + new Vector3(UnityEngine.Random.Range(-17f, 17f), UnityEngine.Random.Range(0.4f, 3.5f), UnityEngine.Random.Range(-8f, 11f));
+            _fx.Mote(at, (UnityEngine.Random.value < 0.75f ? Palette.Ember : Palette.Gold).WithAlpha(0.8f));
         }
 
         // ---- Projectiles -------------------------------------------------------------------
@@ -132,6 +145,7 @@ namespace Emberveil
             shot.Transform.position = from + Vector3.up * shot.Height + UnitView.Flat(p.Direction) * 0.6f;
             shot.Transform.gameObject.SetActive(true);
             shot.Trail.Clear();
+            if (p.Slot >= 0 || (source != null && source.IsStructure)) _fx.Star(shot.Transform.position, size * 3.2f, color, 0.16f);
             return shot;
         }
 
@@ -209,7 +223,7 @@ namespace Emberveil
 
         static Color HeroColor(Unit u) => u?.Hero == null ? Palette.Neutral : u.Hero.Id switch
         {
-            "orrin" => Palette.Bell, "brakka" => Palette.Ember, "sable" => Palette.Shadow, "ilyra" => Palette.Ember, _ => Palette.Gale,
+            "orrin" => Palette.Bell, "brakka" => Palette.Cinder, "sable" => Palette.Shadow, "ilyra" => Palette.Ember, _ => Palette.Gale,
         };
 
         bool Seen(UnitView view) => view != null && view.Shown;
@@ -227,7 +241,8 @@ namespace Emberveil
                     {
                         Color slash = source.IsHero ? HeroColor(source) : Palette.Neutral;
                         UnitView swinger = from;
-                        After(e.Value * 0.2f, () => { if (Seen(swinger)) _fx.Arc(swinger.Chest, swinger.transform.forward, 1.3f * swinger.Look.Scale, 110f, 7, slash); });
+                        float tilt = (source.AttackCount & 1) == 0 ? 18f : -160f, reach = (source.Hero?.Id == "brakka" ? 2.3f : 1.95f) * swinger.Look.Scale;
+                        After(e.Value * 0.18f, () => { if (Seen(swinger)) _fx.Slash(swinger.Chest, swinger.transform.forward, reach, slash, tilt); });
                     }
                     break;
                 case SimEventType.AttackHit:
@@ -250,8 +265,13 @@ namespace Emberveil
                 case SimEventType.Cast: if (Seen(from)) Cast(source, from, e); break;
                 case SimEventType.DashEnd:
                     if (!Seen(from)) break;
-                    if (source.Hero.Id == "brakka") Slam(at, e.Value, Palette.Ember, 0.4f);
-                    else { _fx.Ring(at, Mathf.Max(1.4f, e.Value), HeroColor(source), 0.3f); _fx.Dust(at, 4, 0.7f); }
+                    if (source.Hero.Id == "brakka") Slam(at, e.Value, Palette.Cinder, 0.4f);
+                    else
+                    {
+                        _fx.Ring(at, Mathf.Max(1.4f, e.Value), HeroColor(source), 0.3f);
+                        _fx.Dust(at, 4, 0.7f);
+                        if (source.Hero.Id == "sable") _fx.Spin(at + Vector3.up * 0.9f, from.transform.eulerAngles.y, Mathf.Max(1.6f, e.Value), Palette.Shadow, 0.3f);
+                    }
                     break;
                 case SimEventType.ZoneHit:
                     if (source != null && source.Hero.Id == "ilyra" && e.Index == 1) Frostbloom(at, e.Value); else Starfall(at, e.Value);
@@ -276,6 +296,7 @@ namespace Emberveil
                 case SimEventType.RecallStart: if (Mine(e.Source)) Sfx.Ui("recall"); break;
                 case SimEventType.Death: Fall(e, to, at); break;
                 case SimEventType.StructureDown:
+                    _fx.Scorch(at, 4.2f, Palette.Team(e.Index), 6f);
                     _fx.Shards(at + Vector3.up * 2f, 26, 6f, 0.75f, Palette.Stone, 1.3f);
                     _fx.Star(at + Vector3.up * 3f, 9f, Palette.Team(e.Index), 0.4f);
                     _fx.Ring(at, 7f, Palette.Team(e.Index), 0.8f);
@@ -320,7 +341,11 @@ namespace Emberveil
                         for (int wave = 0; wave < 3; wave++)
                         {
                             float reach = 1.6f + wave * 1.8f;
-                            After(wave * 0.06f, () => _fx.Arc(origin + Vector3.up * 0.7f, forward, reach, ability.Radius * 2f, 9 + wavePoints(reach), Palette.Bell, 0.42f, 0.3f));
+                            After(wave * 0.06f, () =>
+                            {
+                                _fx.Slash(origin + Vector3.up * 0.5f, forward, reach * 1.15f, Palette.Bell, 0f, 0.34f);
+                                _fx.Arc(origin + Vector3.up * 0.7f, forward, reach, ability.Radius * 2f, 5 + wavePoints(reach), Palette.Bell, 0.3f, 0.3f);
+                            });
                         }
                     });
                     break;
@@ -339,9 +364,10 @@ namespace Emberveil
                         for (int i = 0; i < 3; i++)
                         {
                             float r = ability.Radius * (0.55f + 0.2f * i);
-                            After(i * 0.07f, () => _fx.Arc(view.Position + Vector3.up * 0.9f, view.transform.forward, r, 350f, 20, Palette.Ember, 0.4f, 0.32f));
+                            float yaw = view.transform.eulerAngles.y + i * 120f;
+                            After(i * 0.08f, () => { _fx.Spin(view.Position + Vector3.up * (0.7f + 0.2f * yaw / 360f), yaw, r * 1.08f, Palette.Cinder); _fx.Sparks(view.Position + Vector3.up, 6, r * 4f, Palette.Ember, 0.22f, 0.4f); });
                         }
-                        _fx.Ring(view.Position, ability.Radius, Palette.Ember, 0.35f);
+                        _fx.Ring(view.Position, ability.Radius, Palette.Cinder, 0.35f);
                     });
                     break;
                 case "brakka2":
@@ -349,15 +375,18 @@ namespace Emberveil
                     _fx.Ring(view.Position, 3f, Palette.Danger, 0.5f);
                     Rig.ShakeAt(view.Position, 0.3f);
                     break;
-                case "sable0": _fx.Burst(view.Chest, 10, 1.5f, 0.6f, Palette.Shadow, 0.5f, 0f); break;
+                case "sable0": _fx.Burst(view.Chest, 10, 1.5f, 0.6f, Palette.Shadow, 0.5f, 0f); _fx.Smoke(view.Chest, 5, 0.9f, Palette.Night); break;
                 case "sable1": _fx.Star(view.Chest + forward, 1.6f, Palette.Shadow); break;
                 case "sable2":
                     _fx.Burst(view.Chest, 18, 2.2f, 0.8f, Palette.Shadow, 0.7f, 0f);
+                    _fx.Smoke(view.Chest, 9, 1.2f, Palette.Night);
                     UnitView victim = Runner.ViewOf(e.Target);
                     After(e.Value + 0.04f, () =>
                     {
                         if (victim == null) return;
-                        _fx.Arc(victim.Chest, -victim.transform.forward, 0.9f, 220f, 14, Palette.Shadow, 0.55f, 0.35f);
+                        _fx.Slash(victim.Chest, view.transform.forward, 2.6f, Palette.Shadow, 52f, 0.36f);
+                        After(0.07f, () => _fx.Slash(victim.Chest, view.transform.forward, 2.6f, Palette.Shadow, -128f, 0.36f));
+                        _fx.Smoke(victim.Chest, 6, 1.1f, Palette.Night);
                         _fx.Star(victim.Chest, 4f, Palette.Shadow, 0.28f);
                         _fx.Ring(victim.Position, 2.2f, Palette.Shadow, 0.35f);
                         Rig.ShakeAt(victim.Position, 0.4f);
@@ -379,6 +408,7 @@ namespace Emberveil
 
         void Slam(Vector3 at, float radius, Color color, float shake)
         {
+            _fx.Scorch(at, radius, color);
             _fx.Ring(at, radius, color, 0.5f);
             _fx.Glow(at, radius, color.WithAlpha(0.8f), 0.45f);
             _fx.Shards(at, 12, 4.2f, 0.4f, Palette.Cliff, 0.8f);
@@ -391,8 +421,9 @@ namespace Emberveil
         {
             _fx.Ring(at, radius, Palette.Frost, 0.45f);
             _fx.Glow(at, radius, Palette.Frost.WithAlpha(0.8f), 0.7f);
-            _fx.Shards(at + Vector3.up * 0.2f, 18, 3.4f, 0.6f, Palette.Frost, 0.9f);
-            _fx.Burst(at, 14, 3.2f, 0.4f, Palette.Frost, 0.7f, 0.6f);
+            _fx.Spikes(at, radius, 17, Palette.Frost, 1f);
+            _fx.Shards(at + Vector3.up * 0.2f, 8, 3.4f, 0.4f, Palette.Frost, 0.8f);
+            _fx.Burst(at, 10, 3.2f, 0.4f, Palette.Frost, 0.7f, 0.6f);
             Sfx.At("frost", at, 0.9f);
         }
 
@@ -402,9 +433,15 @@ namespace Emberveil
             {
                 Vector2 p = UnityEngine.Random.insideUnitCircle * radius * 0.8f;
                 Vector3 land = at + new Vector3(p.x, 0f, p.y);
-                for (int k = 0; k < 5; k++) _fx.Dot(land + new Vector3(-0.5f, 1.4f, 0.3f) * (k * 0.75f), Vector3.zero, 1.2f - k * 0.18f, Palette.Ember, 0.16f + k * 0.05f);
-                _fx.Star(land + Vector3.up * 0.3f, 3f, Palette.Gold, 0.25f);
-                _fx.Sparks(land + Vector3.up * 0.2f, 6, 7f, Palette.Ember, 0.18f, 0.45f);
+                float fall = 0.10f + i * 0.045f;
+                _fx.Meteor(land, 0.75f, Palette.Ember, fall);
+                After(fall, () =>
+                {
+                    _fx.Star(land + Vector3.up * 0.3f, 3.4f, Palette.Gold, 0.25f);
+                    _fx.Sparks(land + Vector3.up * 0.2f, 7, 7f, Palette.Ember, 0.2f, 0.45f);
+                    _fx.Ring(land, 1.3f, Palette.Ember, 0.3f);
+                    _fx.Scorch(land, 1.1f, Palette.Ember, 1.3f);
+                });
             }
             _fx.Glow(at, radius, Palette.Ember.WithAlpha(0.45f), 0.4f);
             Rig.ShakeAt(at, 0.24f);

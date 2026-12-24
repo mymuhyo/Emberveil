@@ -18,6 +18,8 @@ namespace Emberveil.EditorTools
             importer.importCameras = importer.importLights = importer.importBlendShapes = false;
             importer.meshCompression = ModelImporterMeshCompression.Low;
             importer.isReadable = false;
+            // Weapons are small on screen, so they drop to simpler shapes with distance.
+            importer.generateMeshLods = assetPath.StartsWith(Models + "Weapons/");
 
             bool character = assetPath.StartsWith(Models + "Characters/"), animation = assetPath.StartsWith(Models + "Animations/");
             importer.animationType = character || animation ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
@@ -45,7 +47,7 @@ namespace Emberveil.EditorTools
             var importer = (TextureImporter)assetImporter;
             importer.maxTextureSize = 1024;
             importer.mipmapEnabled = true;
-            bool tiles = assetPath.EndsWith("clouds.png");
+            bool tiles = assetPath.EndsWith("clouds.png") || assetPath.EndsWith("ground.png");
             importer.wrapMode = tiles ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             importer.sRGBTexture = !tiles;
             var android = importer.GetPlatformTextureSettings("Android");

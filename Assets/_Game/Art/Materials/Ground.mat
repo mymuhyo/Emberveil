@@ -22,16 +22,22 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _Detail:
+        m_Texture: {fileID: 2800000, guid: ba53dcd7e3fff1b31af031df16293b0c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats: []
     m_Colors:
     - _Cliff: {r: 0.41960785, g: 0.3529412, b: 0.49411765, a: 1}
     - _CliffDeep: {r: 0.22745098, g: 0.19215687, b: 0.34117648, a: 1}
-    - _Grass: {r: 0.43529412, g: 0.65882355, b: 0.3529412, a: 1}
-    - _GrassDeep: {r: 0.24705882, g: 0.47843137, b: 0.36078432, a: 1}
-    - _Path: {r: 0.79607844, g: 0.68235296, b: 0.5764706, a: 1}
-    - _PathEdge: {r: 0.5803922, g: 0.4509804, b: 0.37254903, a: 1}
-    - _Plaza: {r: 0.7176471, g: 0.6862745, b: 0.79607844, a: 1}
+    - _Dawn: {r: 0.20784314, g: 0.7137255, b: 0.9098039, a: 1}
+    - _Dusk: {r: 0.9411765, g: 0.33333334, b: 0.24705882, a: 1}
+    - _Grass: {r: 0.3882353, g: 0.60784316, b: 0.30980393, a: 1}
+    - _GrassDeep: {r: 0.18431373, g: 0.41568628, b: 0.34117648, a: 1}
+    - _Path: {r: 0.627451, g: 0.5019608, b: 0.4117647, a: 1}
+    - _PathEdge: {r: 0.41960785, g: 0.31764707, b: 0.28235295, a: 1}
+    - _Plaza: {r: 0.6392157, g: 0.6039216, b: 0.73333335, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

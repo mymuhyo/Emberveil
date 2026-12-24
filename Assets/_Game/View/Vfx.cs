@@ -8,7 +8,7 @@ namespace Emberveil
     /// </summary>
     public sealed class Vfx : MonoBehaviour
     {
-        ParticleSystem _dots, _sparks, _stars, _rings, _glows, _puffs, _shards;
+        ParticleSystem _dots, _sparks, _stars, _rings, _glows, _puffs, _shards, _slashes, _spins, _scorches, _spikes, _motes;
 
         void Awake()
         {
@@ -20,11 +20,48 @@ namespace Emberveil
             _puffs = Create("Puffs", "Puff", 200, ParticleSystemRenderMode.Billboard, -0.03f, 2f, Curve(0.55f, 1.2f));
             _shards = Create("Shards", "Shard", 160, ParticleSystemRenderMode.Mesh, 1.6f, 0.6f, Curve(1f, 0.1f));
             _shards.GetComponent<ParticleSystemRenderer>().mesh = Resources.Load<Mesh>("Meshes/shard");
+            _slashes = CreateFlat("Slashes", "GlowSlash", "slash", 60);
+            _spins = CreateFlat("Spins", "GlowSlash", "spin", 30);
+            _scorches = Create("Scorches", "Scorch", 24, ParticleSystemRenderMode.HorizontalBillboard, 0f, 0f, Curve(0.92f, 1f));
+            SendAge(_scorches);
+            _scorches.GetComponent<ParticleSystemRenderer>().sortingOrder = -1;
+            // Spikes shoot up, stand, then sink away.
+            _spikes = Create("Spikes", "Ice", 90, ParticleSystemRenderMode.Mesh, 0f, 0f, new AnimationCurve(new Keyframe(0f, 0f, 0f, 14f), new Keyframe(0.12f, 1.12f), new Keyframe(0.2f, 1f), new Keyframe(0.75f, 1f), new Keyframe(1f, 0f)), false);
+            _spikes.GetComponent<ParticleSystemRenderer>().mesh = Resources.Load<Mesh>("Meshes/spike");
+            SendNormals(_shards);
+            SendNormals(_spikes);
+            _motes = Create("Motes", "GlowDot", 60, ParticleSystemRenderMode.Billboard, 0f, 0f, new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.3f, 1f), new Keyframe(0.6f, 0.5f), new Keyframe(0.8f, 1f), new Keyframe(1f, 0f)));
+        }
+
+        /// <summary>A system of flat shapes lying in the world, whose shader animates them by age.</summary>
+        ParticleSystem CreateFlat(string name, string material, string mesh, int max)
+        {
+            var ps = Create(name, material, max, ParticleSystemRenderMode.Mesh, 0f, 0f, Curve(0.88f, 1.08f), false);
+            ps.GetComponent<ParticleSystemRenderer>().mesh = Resources.Load<Mesh>("Meshes/" + mesh);
+            SendAge(ps);
+            return ps;
+        }
+
+        /// <summary>Solid pieces are lit, so the shader needs their normals.</summary>
+        static void SendNormals(ParticleSystem ps)
+        {
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.enableGPUInstancing = false;
+            r.SetActiveVertexStreams(new System.Collections.Generic.List<ParticleSystemVertexStream>
+                { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Normal, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV });
+        }
+
+        static void SendAge(ParticleSystem ps)
+        {
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.enableGPUInstancing = false;
+            r.SetActiveVertexStreams(new System.Collections.Generic.List<ParticleSystemVertexStream>
+                { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.AgePercent });
         }
 
         static AnimationCurve Curve(float a, float b) => AnimationCurve.EaseInOut(0f, a, 1f, b);
 
-        ParticleSystem Create(string name, string material, int max, ParticleSystemRenderMode mode, float gravity, float drag, AnimationCurve size)
+        ParticleSystem Create(string name, string material, int max, ParticleSystemRenderMode mode, float gravity, float drag, AnimationCurve size, bool tumble = true)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
@@ -53,7 +90,7 @@ namespace Emberveil
                 limit.limit = 1000f;
                 limit.drag = drag;
             }
-            if (mode == ParticleSystemRenderMode.Mesh)
+            if (mode == ParticleSystemRenderMode.Mesh && tumble)
             {
                 var spin = ps.rotationOverLifetime;
                 spin.enabled = true;
@@ -64,6 +101,7 @@ namespace Emberveil
             r.sharedMaterial = Resources.Load<Material>("Materials/" + material);
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
+            if (mode == ParticleSystemRenderMode.Mesh) r.alignment = ParticleSystemRenderSpace.World;
             r.lengthScale = 1.5f;
             r.velocityScale = 0.09f;
             r.maxParticleSize = 5f;
@@ -80,8 +118,13 @@ namespace Emberveil
 
         public void Clear()
         {
-            foreach (var ps in new[] { _dots, _sparks, _stars, _rings, _glows, _puffs, _shards }) ps.Clear();
+            foreach (var ps in All) ps.Clear();
         }
+
+        ParticleSystem[] All => new[] { _dots, _sparks, _stars, _rings, _glows, _puffs, _shards, _slashes, _spins, _scorches, _spikes, _motes };
+
+        /// <summary>Draws one speck of every effect, so the graphics driver prepares them now instead of during the first fight.</summary>
+        public void WarmUp(Vector3 at) { foreach (var ps in All) Emit(ps, at, Vector3.zero, Color.white.WithAlpha(0.02f), 0.02f, 0.3f); }
 
         // ---- Building blocks ---------------------------------------------------------------
 
@@ -133,6 +176,13 @@ namespace Emberveil
             }
         }
 
+        /// <summary>Dark coloured smoke that hangs for a moment.</summary>
+        public void Smoke(Vector3 at, int count, float spread, Color color)
+        {
+            for (int i = 0; i < count; i++)
+                Emit(_puffs, at + Random.insideUnitSphere * (spread * 0.4f), Random.insideUnitSphere * spread * 1.6f, color, Random.Range(0.9f, 1.6f), Random.Range(0.4f, 0.8f));
+        }
+
         /// <summary>A rising column of light, for arrivals, level-ups and recalls.</summary>
         public void Column(Vector3 at, float radius, float height, int count, Color color, float life = 0.7f)
         {
@@ -142,6 +192,51 @@ namespace Emberveil
                 Emit(_sparks, at + new Vector3(Mathf.Cos(a) * radius, Random.value * 0.4f, Mathf.Sin(a) * radius), Vector3.up * (height * Random.Range(1.4f, 2.6f)), color, 0.18f, life * Random.Range(0.6f, 1f));
             }
         }
+
+        static void EmitFlat(ParticleSystem ps, Vector3 at, float yaw, float pitch, float roll, float radius, Color color, float life)
+        {
+            var p = new ParticleSystem.EmitParams { position = at, startColor = color, startSize = radius, startLifetime = life, rotation3D = new Vector3(pitch, yaw, roll) };
+            ps.Emit(p, 1);
+        }
+
+        static float Yaw(Vector3 forward) => Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+
+        /// <summary>One sweep of a blade in front of the attacker. Roll tilts it; a negative radius sweeps the other way.</summary>
+        public void Slash(Vector3 at, Vector3 forward, float radius, Color color, float roll = 0f, float life = 0.26f) =>
+            EmitFlat(_slashes, at, Yaw(forward), 0f, roll, radius, color, life);
+
+        /// <summary>A sweep all the way around.</summary>
+        public void Spin(Vector3 at, float startYaw, float radius, Color color, float life = 0.35f) => EmitFlat(_spins, at, startYaw, 0f, 0f, radius, color, life);
+
+        /// <summary>Burnt, cracked ground that glows and cools.</summary>
+        public void Scorch(Vector3 at, float radius, Color color, float life = 1.6f) => Emit(_scorches, Ground(at, 0.045f), Vector3.zero, color, radius * 2.2f, life);
+
+        /// <summary>Spikes that burst from the ground, taller toward the middle and leaning outward.</summary>
+        public void Spikes(Vector3 at, float radius, int count, Color color, float life = 0.9f)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = i * 2.399963f, r = Mathf.Sqrt((i + 0.5f) / count);
+                var p = new ParticleSystem.EmitParams
+                {
+                    position = Ground(at, -0.05f) + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (r * radius * 0.92f), startColor = color,
+                    startSize = Mathf.Lerp(1.9f, 0.9f, r) * Random.Range(0.8f, 1.2f), startLifetime = life * Random.Range(0.8f, 1.1f),
+                    rotation3D = new Vector3(Mathf.Sin(a) * r * 26f, Random.value * 360f, -Mathf.Cos(a) * r * 26f),
+                };
+                _spikes.Emit(p, 1);
+            }
+        }
+
+        /// <summary>A fast streak falling onto a point from high above.</summary>
+        public void Meteor(Vector3 land, float size, Color color, float life)
+        {
+            Vector3 from = new Vector3(-2.2f, 9f, 1.4f);
+            Emit(_sparks, land + from, -from / life, color, size, life);
+            Emit(_dots, land + from, -from / life, color, size * 1.7f, life * 1.1f);
+        }
+
+        /// <summary>An ember drifting in the air.</summary>
+        public void Mote(Vector3 at, Color color) => Emit(_motes, at, new Vector3(Random.Range(-0.5f, 0.1f), Random.Range(0.25f, 0.6f), Random.Range(-0.2f, 0.2f)), color, Random.Range(0.14f, 0.26f), Random.Range(3.5f, 6f));
 
         /// <summary>Curved slash made of sparks along an arc in front of the attacker.</summary>
         public void Arc(Vector3 at, Vector3 forward, float radius, float degrees, int count, Color color, float size = 0.3f, float life = 0.25f)

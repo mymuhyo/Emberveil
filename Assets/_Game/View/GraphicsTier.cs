@@ -10,6 +10,10 @@ namespace Emberveil
         static UniversalRenderPipelineAsset _asset;
         static RenderPipelineAsset _original;
 
+        /// <summary>Low draws round shadows under everyone, Medium only under minions.</summary>
+        public static bool RealShadows { get; private set; } = true;
+        public static bool RealMinionShadows { get; private set; } = true;
+
         public static void Apply(int tier, int frameRate)
         {
             QualitySettings.vSyncCount = 0;
@@ -28,6 +32,8 @@ namespace Emberveil
             _asset.shadowDistance = 62f;
             _asset.mainLightShadowmapResolution = tier == 2 ? 2048 : 1024;
             _asset.supportsHDR = tier > 0;
+            RealShadows = tier > 0;
+            RealMinionShadows = tier > 1;
 
             foreach (var light in Object.FindObjectsByType<Light>())
                 light.shadows = tier == 0 ? LightShadows.None : tier == 1 ? LightShadows.Hard : LightShadows.Soft;

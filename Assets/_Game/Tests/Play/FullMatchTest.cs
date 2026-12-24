@@ -132,5 +132,87 @@ namespace Emberveil.Play.Tests
             yield return Until(() => game.Current == Game.Screen.Match && game.Runner.Sim != sim, 5f, "a second match");
             yield return new WaitForSecondsRealtime(0.5f);
         }
+
+        [UnityTest, Timeout(90000)]
+        public IEnumerator TutorialLeadsThroughTheFirstMatch()
+        {
+            SceneManager.LoadScene("Arena");
+            yield return null;
+            var game = Object.FindAnyObjectByType<Game>();
+            yield return Until(() => game.Current == Game.Screen.Title, 10f, "the title");
+            game.Menus.Play();
+            yield return Until(() => game.Current == Game.Screen.Select, 5f, "hero select");
+            game.ChooseHero(4);
+            SaveData.Current.tutorialDone = false;
+            game.Menus.StartMatch();
+            yield return Until(() => game.Current == Game.Screen.Match, 5f, "the match");
+
+            Unit player = game.Runner.Player;
+            Unit rival = game.Runner.Sim.Heroes.First(h => h.Team != player.Team);
+            IEnumerator Tip(string words) => Until(() => game.Hud.Announcer.CurrentTip.Contains(words), 6f, "the tip about: " + words);
+
+            yield return Tip("drag to move");
+            game.Hud.StickOverride = Vector2.right;
+            yield return Tip("suggested item");
+            game.Hud.StickOverride = null;
+            Vector2 buy = At(game.Hud.transform.Find("Quick Buy"));
+            Touch(1, TouchPhase.Began, buy);
+            yield return null; yield return null;
+            Touch(1, TouchPhase.Ended, buy);
+            yield return Until(() => player.Items.Count == 1, 2f, "the item to be bought");
+
+            yield return Tip("sandy path");
+            player.Position = new Vec2(-30f, 3f);
+            yield return Tip("Hold the large button");
+            rival.Position = player.Position + new Vec2(3f, 0f);
+            var attack = Object.FindObjectsByType<HoldButton>().OrderByDescending(b => ((RectTransform)b.transform).rect.width).First();
+            Touch(2, TouchPhase.Began, At(attack));
+            yield return Tip("Tap a skill");
+            Touch(2, TouchPhase.Ended, At(attack));
+            var skill = Object.FindObjectsByType<SkillButton>().First(b => b.Slot == 0);
+            Touch(3, TouchPhase.Began, At(skill));
+            yield return null; yield return null;
+            Touch(3, TouchPhase.Ended, At(skill));
+            yield return Until(() => player.Cooldowns[0] > 0f, 2f, "the skill to be cast");
+            Assert.AreEqual("", game.Hud.Announcer.CurrentTip, "The last tip should leave once it was followed");
+
+            // After the basics, reminders wait for their own moment.
+            rival.Position = new Vec2(60f, 0f);
+            player.Hp = player.Stats.Health * 0.2f;
+            yield return Tip("Low on health");
+            game.Menus.LeaveMatch();
+            yield return Until(() => game.Current == Game.Screen.Title, 5f, "the title");
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
+
+        [Test]
+        public void DamagedSavesAreRepaired()
+        {
+            SaveData s = SaveData.Read("{\"quality\":9,\"frameRate\":0,\"lastHero\":-3,\"difficulty\":7,\"matches\":-2,\"wins\":5,\"music\":8.0,\"effects\":-1.0,\"cameraDistance\":3.0,\"heroMatches\":[1]}");
+            Assert.AreEqual((2, 60, 0, 2), (s.quality, s.frameRate, s.lastHero, s.difficulty));
+            Assert.AreEqual((0, 0), (s.matches, s.wins));
+            Assert.AreEqual((1f, 0f, 1f), (s.music, s.effects, s.cameraDistance));
+            Assert.AreEqual((5, 5), (s.heroMatches.Length, s.heroWins.Length));
+            Assert.Catch(() => SaveData.Read("not a save"));
+        }
+
+        [Test]
+        public void SettingsSurviveARestart()
+        {
+            string file = System.IO.Path.Combine(Application.persistentDataPath, "save.json"), temporary = file + ".tmp";
+            SaveData.Current.music = 0.25f;
+            SaveData.Current.difficulty = 2;
+            SaveData.Current.Write();
+            Restart();
+            Assert.AreEqual((0.25f, 2), (SaveData.Current.music, SaveData.Current.difficulty));
+
+            // The app was closed after writing the new file but before it replaced the old one.
+            System.IO.File.Move(file, temporary);
+            Restart();
+            Assert.AreEqual(0.25f, SaveData.Current.music);
+            System.IO.File.Delete(temporary);
+
+            static void Restart() => typeof(SaveData).GetMethod("ResetStatics", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, null);
+        }
     }
 }

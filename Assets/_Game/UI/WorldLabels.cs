@@ -64,15 +64,16 @@ namespace Emberveil
                 Unit hero = _runner.Sim.Heroes[i];
                 UnitView view = _runner.ViewOf(hero.Id);
                 Tag tag = _tags[i];
-                bool on = view != null && view.Shown && hero.Alive && Place(tag.Root, view.Position + Vector3.up * view.Look.BarHeight + _rig.transform.up * 0.13f);
+                bool on = view != null && view.Shown && hero.Alive && Place(tag.Root, view.Position + Vector3.up * view.Look.BarHeight + _rig.transform.up * (0.13f + view.BarLift));
                 if (tag.Root.gameObject.activeSelf != on) tag.Root.gameObject.SetActive(on);
                 if (!on) continue;
                 // Match the bar, whose size on screen follows the camera distance.
                 tag.Root.localScale = Vector3.one * (28f / _rig.Distance);
                 if (tag.ShownLevel != hero.Level) { tag.ShownLevel = hero.Level; tag.Level.SetText("{0}", hero.Level); }
-                if (tag.ShownName == hero.Hero.Name) continue;
-                tag.ShownName = hero.Hero.Name;
-                tag.Name.text = hero == _runner.Player ? "You" : hero.Hero.Name;
+                string name = hero == _runner.Player ? "You" : hero.Hero.Name;
+                if (tag.ShownName == name) continue;
+                tag.ShownName = name;
+                tag.Name.text = name;
                 tag.Name.color = hero == _runner.Player ? Palette.Heal : Color.Lerp(Palette.Team(hero.Team), Color.white, 0.55f);
             }
 
@@ -93,6 +94,10 @@ namespace Emberveil
         void Show(Vector3 at, string text, Color color, float scale, Vector2 drift, float life = 0.8f)
         {
             if (_spare.Count == 0) return;
+            // Hits that land together fan out instead of printing over each other.
+            int stacked = 0;
+            foreach (var other in _live) if (other.Age < 0.45f && (other.World - at).sqrMagnitude < 1.2f) stacked++;
+            drift += new Vector2(stacked % 2 == 0 ? 0f : 34f, stacked * 34f);
             Number n = _spare.Pop();
             n.World = at;
             n.Age = 0f;
