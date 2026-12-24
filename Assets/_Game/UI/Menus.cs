@@ -80,7 +80,7 @@ namespace Emberveil
         {
             Only(_title);
             SaveData s = SaveData.Current;
-            _titleRecord.text = s.matches == 0 ? "" : $"{s.matches} played · {s.wins} won · best match {s.bestKills} takedowns";
+            _titleRecord.text = s.matches == 0 ? "" : $"{s.matches} played · {s.wins} won · best match {s.bestKills} takedown{(s.bestKills == 1 ? "" : "s")}";
         }
 
         // ---- Hero select -------------------------------------------------------------------
@@ -98,7 +98,15 @@ namespace Emberveil
             for (int i = 0; i < 4; i++)
             {
                 float y = -200 - i * 134;
-                _abilityIcons[i] = UiKit.Picture(UiKit.Box(info, "Icon", UiKit.TopLeft, new Vector2(38, y), Vector2.one * 96), null, Color.white);
+                Transform holder = UiKit.Box(info, "Icon", UiKit.TopLeft, new Vector2(38, y), Vector2.one * 96);
+                if (i == 3)
+                {
+                    // The passive shows the hero's face, cut to the same circle as the skills.
+                    var mask = UiKit.Picture((RectTransform)holder, "shape_circle", Color.white);
+                    mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+                    holder = UiKit.Fill(holder, "Face");
+                }
+                _abilityIcons[i] = UiKit.Picture((RectTransform)holder, null, Color.white);
                 _abilityNames[i] = UiKit.Label(UiKit.Box(info, "Ability", UiKit.TopLeft, new Vector2(156, y + 2), new Vector2(530, 40)), "", 30, Palette.Gold, TextAlignmentOptions.Left);
                 _abilityTexts[i] = UiKit.Label(UiKit.Box(info, "Text", UiKit.TopLeft, new Vector2(156, y - 38), new Vector2(536, 80)), "", 25, Palette.Text, TextAlignmentOptions.TopLeft).Wrap();
             }

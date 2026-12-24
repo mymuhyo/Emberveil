@@ -423,6 +423,9 @@ namespace Emberveil
             if (!player.Alive) _defeatTime.SetText("Back in {0} s · move the stick to look around", Mathf.CeilToInt(Mathf.Max(0f, player.RespawnAt - sim.Time)));
         }
 
+        /// <summary>One dot per rank, gold when reached.</summary>
+        static string Pips(int rank, int most) => new string('•', rank) + "<color=#6A5F92>" + new string('•', most - rank) + "</color>";
+
         void RefreshSkills(MatchSim sim, Unit player)
         {
             for (int i = 0; i < 3; i++)
@@ -438,7 +441,7 @@ namespace Emberveil
                 s.Ring.color = (i == 2 ? Palette.Gold : Palette.Text).WithAlpha(ready ? 0.95f : 0.25f);
                 int second = Mathf.CeilToInt(left);
                 if (second != s.ShownSecond) { s.ShownSecond = second; s.Time.text = second > 0 ? second.ToString() : ""; }
-                if (rank != s.ShownRank) { s.ShownRank = rank; s.Rank.text = rank == 0 ? "Lv " + (i == 2 ? 4 : 2) : "+" + rank; }
+                if (rank != s.ShownRank) { s.ShownRank = rank; s.Rank.text = rank == 0 ? "Lv " + (i == 2 ? 4 : 2) : Pips(rank, i == 2 ? 3 : 4); }
                 if (ready && !s.WasReady && rank > 0) s.Root.localScale = Vector3.one * 1.14f;
                 s.WasReady = ready;
                 s.Root.localScale = Vector3.MoveTowards(s.Root.localScale, Vector3.one * (s.Button.Active ? 0.92f : 1f), Time.unscaledDeltaTime * 0.9f);
