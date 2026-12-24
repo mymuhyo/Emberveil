@@ -12,6 +12,7 @@ Shader "Emberveil/Stylized"
         _Wind("Wind Sway", Range(0,1)) = 0
         [Toggle(_VERTEX_TINT)] _VertexTint("Multiply Vertex Colour", Float) = 0
         _Mark("Stencil Mark", Float) = 0
+        _Veil("See-through", Range(0,1)) = 0
     }
     SubShader
     {
@@ -24,7 +25,7 @@ Shader "Emberveil/Stylized"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor, _Emission, _TeamColor, _Flash;
-            half _Rim, _Dissolve, _Wind, _VertexTint, _Mark;
+            half _Rim, _Dissolve, _Wind, _VertexTint, _Mark, _Veil;
         CBUFFER_END
 
         float3 Sway(float3 positionWS, float heightOS)
@@ -79,6 +80,13 @@ Shader "Emberveil/Stylized"
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 ClipDissolve(i.positionWS);
+                if (_Veil > 0.001)
+                {
+                    // An even dot pattern reads as see-through without the cost and sorting of real blending.
+                    static const half4x4 pattern = { 0.03h,0.53h,0.16h,0.66h, 0.78h,0.28h,0.91h,0.41h, 0.22h,0.72h,0.09h,0.59h, 0.97h,0.47h,0.84h,0.34h };
+                    uint2 cell = (uint2)i.positionCS.xy & 3;
+                    clip(pattern[cell.y][cell.x] - _Veil);
+                }
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb * i.tint;
                 half3 normal = normalize(i.normalWS);
                 half3 color = StylizedLight(albedo, i.positionWS, normal, _Rim);

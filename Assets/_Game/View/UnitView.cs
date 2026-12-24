@@ -8,7 +8,7 @@ namespace Emberveil
     public sealed class UnitView : MonoBehaviour
     {
         static readonly int TeamColor = Shader.PropertyToID("_TeamColor"), Flash = Shader.PropertyToID("_Flash"),
-            Dissolve = Shader.PropertyToID("_Dissolve"), BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_Emission"), MarkColor = Shader.PropertyToID("_Color");
+            Dissolve = Shader.PropertyToID("_Dissolve"), BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_Emission"), MarkColor = Shader.PropertyToID("_Color"), Veil = Shader.PropertyToID("_Veil");
 
         public Unit Unit { get; private set; }
         public UnitLook Look { get; private set; }
@@ -22,7 +22,7 @@ namespace Emberveil
         Transform _crystal;
         Material _crystalMaterial, _outline, _hidden;
         Vector3 _from, _to;
-        float _yaw, _flash, _busyUntil, _dissolve, _crystalSpin, _crystalBase, _punch, _height;
+        float _yaw, _flash, _busyUntil, _dissolve, _crystalSpin, _crystalBase, _punch, _height, _veil;
         Color _flashColor = Color.white;
         int _attackIndex;
         bool _dying, _mine, _wasAlive = true;
@@ -30,6 +30,8 @@ namespace Emberveil
         public Vector3 Position => transform.position;
         public Vector3 Chest => transform.position + Vector3.up * (Look.BarHeight * 0.45f);
         public bool Gone { get; private set; }
+        /// <summary>In brush and unseen by the other team.</summary>
+        public bool Hidden;
         /// <summary>How far the health bar is raised so it does not cover another one.</summary>
         public float BarLift;
 
@@ -64,6 +66,15 @@ namespace Emberveil
             _outline = new Material(Resources.Load<Material>("Materials/HeroOutline"));
             _hidden = new Material(Resources.Load<Material>("Materials/HeroHidden"));
             foreach (var r in _renderers) r.sharedMaterials = new[] { r.sharedMaterial, _outline, _hidden };
+        }
+
+        /// <summary>Heroes hidden in brush turn half see-through for their own team, so it is clear that hiding works.</summary>
+        void UpdateVeil(float dt)
+        {
+            float veil = Mathf.MoveTowards(_veil, Hidden ? 0.45f : 0f, dt * 2.5f);
+            if (veil == _veil) return;
+            _veil = veil;
+            foreach (var m in _materials) m.SetFloat(Veil, veil);
         }
 
         void ColorMarks(Color color)
@@ -157,6 +168,7 @@ namespace Emberveil
             SetShown(_dying || (Unit.Alive && (viewerTeam < 0 || Unit.VisibleTo[viewerTeam])));
             if (_dying) { TickDeath(dt); return; }
 
+            if (Unit.IsHero) UpdateVeil(dt);
             if (!Unit.IsStructure)
             {
                 _yaw = Mathf.MoveTowardsAngle(_yaw, Yaw(Unit.Facing), dt * 1100f);

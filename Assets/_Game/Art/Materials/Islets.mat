@@ -33,6 +33,7 @@ Material:
     - _Dissolve: 0
     - _Mark: 0
     - _Rim: 0.25
+    - _Veil: 0
     - _VertexTint: 1
     - _Wind: 0
     m_Colors:

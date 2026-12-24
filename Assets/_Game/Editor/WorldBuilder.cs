@@ -353,6 +353,7 @@ namespace Emberveil.EditorTools
             }
             string Pick(params string[] names) => names[random.Next(names.Length)];
 
+            bool NearBrush(Vector2 p, float margin) => MapLayout.Brush.Any(b => Vec2.Distance(b.Center, new Vec2(p.x, p.y)) < b.Radius + margin);
             bool NearBridge(Vector2 p) => MapLayout.Bridges.Any(b => Vec2.DistanceToSegment(new Vec2(p.x, p.y), b.Span.A, b.Span.B) < 3.6f);
 
             // Props stand on the unwalkable rim, taller ones behind the action (north side) so they never hide it.
@@ -360,7 +361,7 @@ namespace Emberveil.EditorTools
             {
                 var p = new Vector2(Next(-80f, 80f), Next(-44f, 44f));
                 float edge = Edge(p);
-                if (edge > -0.15f || edge < -1.05f || NearBridge(p)) continue;
+                if (edge > -0.15f || edge < -1.05f || NearBridge(p) || NearBrush(p, 1.6f)) continue;
                 bool behind = Outward(p).y > 0.35f;
                 double roll = random.NextDouble();
                 if (roll < 0.10 && behind) Place(Pick("Tree_1_A", "Tree_1_B", "Tree_3_A", "Tree_3_B", "Tree_3_C", "Tree_1_C"), p, -0.05f, Next(0.75f, 1.1f));
@@ -369,13 +370,13 @@ namespace Emberveil.EditorTools
                 else if (roll < 0.95) Place(Pick("Grass_1_A", "Grass_1_B", "Grass_2_A", "Grass_2_B"), p, 0f, Next(0.7f, 1.2f));
             }
 
-            // Tall grass marks every brush patch.
+            // Tall reeds fill every brush patch to its edge, and nothing else in the arena looks like them.
             foreach (var patch in MapLayout.Brush)
-                for (int i = 0; i < 80; i++)
+                for (int i = 0; i < 210; i++)
                 {
                     float angle = Next(0f, Mathf.PI * 2f), r = Mathf.Sqrt((float)random.NextDouble()) * patch.Radius;
                     var p = new Vector2(patch.Center.X + Mathf.Cos(angle) * r, patch.Center.Y + Mathf.Sin(angle) * r);
-                    if (Edge(p) < -0.1f) Place(i % 12 == 0 ? Pick("Bush_1_B", "Bush_1_E") : Pick("Grass_1_B", "Grass_2_B", "Grass_1_B", "Grass_1_C"), p, 0f, Next(1.2f, 1.8f));
+                    if (Edge(p) < -0.1f) Place(Pick("Grass_1_B", "Grass_2_B", "Grass_1_C"), p, 0f, Next(2.1f, 2.9f));
                 }
 
             // Small grass tufts on open ground, away from the lanes.
