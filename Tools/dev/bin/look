@@ -1,0 +1,9 @@
+#!/bin/bash
+# look <name> : base, lane, bridge and fight frames
+S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin
+$B/uc editor.playmode start --result-only >/dev/null 2>&1; sleep 5
+$B/uc script eval 'UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920,864,"phone"); return 1;' --result-only >/dev/null
+sed "s/HERO/3/" $S/setup.cs > $S/_a.cs; $B/uc script eval --file $S/_a.cs --result-only >/dev/null; sleep 2.2
+$B/shot $1_base
+at() { $B/uc script eval "var g=UnityEngine.Object.FindAnyObjectByType<Emberveil.Game>(); UnityEngine.Time.timeScale=1f; g.Runner.Player.Position=new Emberveil.Sim.Vec2($1,$2); g.Runner.Player.Hp=9999; return 1;" --result-only >/dev/null; sleep 1; $B/shot $3; }
+at -30 0 $1_tower; at 0 14 $1_mid; at 0 0 $1_lane

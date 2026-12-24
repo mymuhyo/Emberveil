@@ -1,0 +1,7 @@
+#!/bin/bash
+# casts <prefix> <hero:slot:time ...>: freeze a staged skill at an exact moment and capture it
+S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin; pre=$1; shift; last=x
+for spec in "$@"; do IFS=: read h k t <<< "$spec"
+  if [ $h != $last ]; then sed "s/HERO/$h/" $S/setup.cs > $S/_a.cs; $B/uc script eval --file $S/_a.cs --result-only >/dev/null; sleep 1.8; last=$h; fi
+  sed "s/SLOT/$k/;s/WAIT/$t/" $S/stage.cs > $S/_b.cs; $B/uc script eval --file $S/_b.cs --result-only >/dev/null; sleep $(awk "BEGIN{print $t+0.35}"); $B/shot ${pre}_$h$k$t 1280 576
+done

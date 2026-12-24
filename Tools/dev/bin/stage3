@@ -1,0 +1,11 @@
+#!/bin/bash
+# stage3 <shot> <names> <turn> [close]: freeze a match and stand heroes side by side
+S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin
+if [ ! -f $S/_staged ]; then
+$B/uc editor.playmode start --result-only >/dev/null 2>&1; sleep 5
+$B/uc script eval 'UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920,864,"phone"); return 1;' --result-only >/dev/null
+sed "s/HERO/0/" $S/setup.cs > $S/_a.cs; $B/uc script eval --file $S/_a.cs --result-only >/dev/null; sleep 2.5
+$B/uc script eval "var g=UnityEngine.Object.FindAnyObjectByType<Emberveil.Game>(); g.Runner.Player.Position=new Emberveil.Sim.Vec2(-6f,4f); return 1;" --result-only >/dev/null; sleep 1; touch $S/_staged; fi
+sed "s/NAMES/$2/;s/TURN/$3/;s/PX/0/;s/PZ/1/;s/GAP/${GAP:-3.4}/;s/OUTLINE/${OUTLINE:-true}/" $S/compare.cs > $S/_c.cs; $B/uc script eval --file $S/_c.cs --timeout 60 --result-only | cut -c1-400
+if [ "$4" = close ]; then P="new UnityEngine.Vector3(0f,3.0f,-8.2f),new UnityEngine.Vector3(0f,1.25f,1f),26f"; else P="new UnityEngine.Vector3(0f,22.4f,-15.8f),new UnityEngine.Vector3(0f,0f,1f),38f"; fi
+$B/uc script eval "var g=UnityEngine.Object.FindAnyObjectByType<Emberveil.Game>(); g.Runner.Rig.Pose($P,true); return 1;" --result-only >/dev/null; sleep 0.6; $B/shot $1

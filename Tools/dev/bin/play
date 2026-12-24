@@ -1,0 +1,7 @@
+#!/bin/bash
+# play <hero> <seconds of match to skip> [difficulty]
+/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/bin/uc editor.playmode start --result-only >/dev/null 2>&1; sleep 6
+/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/bin/uc script eval "UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920,864,\"phone\"); var g=UnityEngine.Object.FindAnyObjectByType<Emberveil.Game>(); g.Menus.Play(); return 1;" --result-only >/dev/null; sleep 1.6
+/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/bin/uc script eval "var g=UnityEngine.Object.FindAnyObjectByType<Emberveil.Game>(); g.Autopilot=true; g.ChooseHero($1); Emberveil.SaveData.Current.tutorialDone=true; g.Menus.StartMatch(); return 1;" --result-only >/dev/null; sleep 2
+/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/bin/uc script eval "var g=UnityEngine.Object.FindAnyObjectByType<Emberveil.Game>(); g.Runner.FastForward($2f); return g.Runner.Sim.Time;" --result-only
+sleep 2

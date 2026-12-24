@@ -1,0 +1,4 @@
+#!/bin/bash
+/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/bin/uc editor.playmode stop --result-only >/dev/null 2>&1; sleep 1
+/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/bin/uc script recompile --wait --result-only 2>&1 | grep -E '"status"|"message"' | sort -u | cut -c1-300
+/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/bin/uc script eval "$1 return \"built\";" --timeout 100 --result-only | tail -4 | cut -c1-700
