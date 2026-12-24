@@ -284,7 +284,9 @@ namespace Emberveil.EditorTools
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = Palette.Shade;
             RenderSettings.skybox = null;
-            new GameObject("Look").AddComponent<WorldLook>().transform.SetParent(world);
+            var look = new GameObject("Look").AddComponent<WorldLook>();
+            look.transform.SetParent(world);
+            look.Use(AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/clouds.png"));
 
             string path = Generated + "ArenaVolume.asset";
             AssetDatabase.DeleteAsset(path);

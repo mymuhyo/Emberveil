@@ -11,6 +11,7 @@ Shader "Emberveil/Stylized"
         _Dissolve("Dissolve", Range(0,1)) = 0
         _Wind("Wind Sway", Range(0,1)) = 0
         [Toggle(_VERTEX_TINT)] _VertexTint("Multiply Vertex Colour", Float) = 0
+        _Mark("Stencil Mark", Float) = 0
     }
     SubShader
     {
@@ -23,7 +24,7 @@ Shader "Emberveil/Stylized"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor, _Emission, _TeamColor, _Flash;
-            half _Rim, _Dissolve, _Wind, _VertexTint;
+            half _Rim, _Dissolve, _Wind, _VertexTint, _Mark;
         CBUFFER_END
 
         float3 Sway(float3 positionWS, float heightOS)
@@ -44,12 +45,14 @@ Shader "Emberveil/Stylized"
         {
             Name "Forward"
             Tags { "LightMode"="UniversalForward" }
+            Stencil { Ref [_Mark] Pass Replace }
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local_vertex _VERTEX_TINT
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM
+            #pragma multi_compile_fragment _ _EV_RICH _EV_ULTRA
             #pragma multi_compile_instancing
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };

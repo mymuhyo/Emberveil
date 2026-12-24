@@ -27,6 +27,12 @@ namespace Emberveil.EditorTools
             if (animation) importer.animationCompression = ModelImporterAnimationCompression.Optimal;
         }
 
+        void OnPostprocessModel(GameObject model)
+        {
+            if (!assetPath.StartsWith(Models + "Weapons/")) return;
+            foreach (var part in model.GetComponentsInChildren<MeshFilter>()) SmoothNormals.Store(part.sharedMesh);
+        }
+
         void OnPreprocessAnimation()
         {
             if (!assetPath.StartsWith(Models + "Animations/")) return;

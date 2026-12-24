@@ -54,6 +54,7 @@ namespace Emberveil
             _fx.Rig = _rig;
             effects.SetActive(true);
 
+            Child("Skill Lights").AddComponent<SkillLights>().Rig = _rig;
             Child("Contact Shadows").AddComponent<ContactShadows>().Runner = Runner;
             _bars = Child("Bars").AddComponent<BarsRenderer>();
             _bars.Runner = Runner;

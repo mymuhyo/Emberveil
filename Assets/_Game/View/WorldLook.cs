@@ -10,14 +10,19 @@ namespace Emberveil
         [SerializeField, Range(0f, 1f)] float hazeStrength = 0.75f;
         [SerializeField] float hazeTop = -1.5f, hazeBottom = -13f, hazeNear = 40f, hazeFar = 110f;
 
-        static readonly int Shade = Shader.PropertyToID("_EvShade"), Rim = Shader.PropertyToID("_EvRim"),
+        [SerializeField] Texture2D clouds;
+
+        static readonly int CloudMap = Shader.PropertyToID("_EvCloudMap"), Shade = Shader.PropertyToID("_EvShade"), Rim = Shader.PropertyToID("_EvRim"),
             Haze = Shader.PropertyToID("_EvHaze"), HazeRange = Shader.PropertyToID("_EvHazeRange");
 
         void OnEnable() => Apply();
         void OnValidate() => Apply();
 
+        public void Use(Texture2D cloudMap) { clouds = cloudMap; Apply(); }
+
         void Apply()
         {
+            Shader.SetGlobalTexture(CloudMap, clouds != null ? clouds : Texture2D.blackTexture);
             Shader.SetGlobalColor(Shade, shade);
             Shader.SetGlobalColor(Rim, rim);
             Shader.SetGlobalColor(Haze, haze.WithAlpha(hazeStrength));

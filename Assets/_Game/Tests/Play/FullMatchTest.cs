@@ -189,7 +189,7 @@ namespace Emberveil.Play.Tests
         public void DamagedSavesAreRepaired()
         {
             SaveData s = SaveData.Read("{\"quality\":9,\"frameRate\":0,\"lastHero\":-3,\"difficulty\":7,\"matches\":-2,\"wins\":5,\"music\":8.0,\"effects\":-1.0,\"cameraDistance\":3.0,\"heroMatches\":[1]}");
-            Assert.AreEqual((2, 60, 0, 2), (s.quality, s.frameRate, s.lastHero, s.difficulty));
+            Assert.AreEqual((3, 60, 0, 2), (s.quality, s.frameRate, s.lastHero, s.difficulty));
             Assert.AreEqual((0, 0), (s.matches, s.wins));
             Assert.AreEqual((1f, 0f, 1f), (s.music, s.effects, s.cameraDistance));
             Assert.AreEqual((5, 5), (s.heroMatches.Length, s.heroWins.Length));

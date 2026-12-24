@@ -31,6 +31,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Dissolve: 0
+    - _Mark: 0
     - _Rim: 0.25
     - _VertexTint: 1
     - _Wind: 0

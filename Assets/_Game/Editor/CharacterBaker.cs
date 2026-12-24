@@ -90,6 +90,7 @@ namespace Emberveil.EditorTools
             combined.colors = null;
             combined.uv2 = null;
             combined.tangents = null;
+            if (recipe.Budget == 0) SmoothNormals.Store(combined);
             combined.RecalculateBounds();
             if (recipe.Budget > 0) combined = Simplified(combined, recipe.Budget);
             else MeshLodUtility.GenerateMeshLods(combined, 4);
