@@ -124,7 +124,7 @@ namespace Emberveil.Sim
 
         void AddStructure(int team, UnitKind kind, int lane, int tier, Vec2 position)
         {
-            float health = kind == UnitKind.Core ? 6500f : kind == UnitKind.Guardian ? 6200f : tier == 0 ? 4200f : 5400f;
+            float health = kind == UnitKind.Core ? 7800f : kind == UnitKind.Guardian ? 7400f : tier == 0 ? 4800f : 6300f;
             Add(new Unit
             {
                 Team = team, Kind = kind, Lane = lane, Tier = tier, Position = position, Home = position,
