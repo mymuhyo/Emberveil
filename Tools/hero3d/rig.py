@@ -18,26 +18,35 @@ def rig(v, c):
         else: J[name] = (np.array(p, float), parent)
     names = list(J); ix = {n: i for i, n in enumerate(names)}; W = np.zeros((len(v), len(names))); x, y, z = v.T; out = np.abs(x); at = lambda n: J[n][0]
     left = np.where(x < 0, 1., 0.)
+    head_out = c.get('head_out', c['pad_in']); head_out = np.interp(y, *np.array(head_out).T) if isinstance(head_out, list) else head_out  # or by height, for antlers: [[height, out], ...]
     def give(name, w, side=None): W[:, ix[name]] += w if side is None else w * side
     line = np.interp(-y, -np.array([p[1] for p in c['arm_line']]), [p[0] for p in c['arm_line']])
     arm = step(out, line, .02) * step(y, c['arm_low'], .01) * (1 - step(y, c['pad_low'] + .02, .02))
     pad = np.zeros(len(v))
     for side, s in (('l', x < 0), ('r', x >= 0)):
         p = np.array(c['pad'][side]); low = np.interp(out, p[:, 0], p[:, 1]); pad = np.where(s, step(y, low, .03) * step(out, c['pad_in'] + np.clip(2.12 - y, 0, .3) * -.05, .025), pad)
+    if 'pad_top' in c: pad = pad * (1 - step(y, c['pad_top'], .03))  # a wide hat above the shoulders
+    if 'head_line' in c: h = np.array(c['head_line']); ahead = step(z, np.interp(y, h[:, 0], h[:, 1]), .06) * step(y, c['head_low'], .03) * (1 - step(out, head_out, .03)); pad = pad * (1 - ahead)  # horns belong to the head
     arm = arm * (1 - pad); rest = np.clip(1 - arm - pad, 0, 1)
     for s, side in (('l', left), ('r', 1 - left)):
         give('pad.' + s, pad, side); q = np.c_[-out if s == 'l' else out, y, z]
         def along(a, b): d = at(b) - at(a); return (q - at(b)) @ d / np.linalg.norm(d)
         el = step(along('upperarm.' + s, 'lowerarm.' + s), 0, .10); wr = step(along('lowerarm.' + s, 'wrist.' + s), 0, .05)
         give('upperarm.' + s, arm * (1 - el), side); give('lowerarm.' + s, arm * el * (1 - wr), side); give('hand.' + s, arm * el * wr, side)
-    head = rest * step(y, c['head_low'], .03) * (1 - step(out, c['pad_in'], .03)); rest = rest - head; give('head', head)
+    head = rest * step(y, c['head_low'], c.get('head_band', .03)) * (1 - step(out, head_out, .03))
+    if 'head_line' in c: h = np.array(c['head_line']); head = head * step(z, np.interp(y, h[:, 0], h[:, 1]), .06)  # a head that sticks out in front: [height, how far forward it starts]
+    rest = rest - head; give('head', head)
     leg_r = np.hypot(out - np.interp(y, [at('lowerleg.r')[1], at('upperleg.r')[1]], [at('lowerleg.r')[0], at('upperleg.r')[0]]), z - .0)
-    leg = np.maximum(1 - step(y, c['skirt_low'], .01), (1 - step(y, c['skirt_low'] + .12, .05)) * (1 - step(leg_r, c['thigh'], .015))); legs = rest * leg; rest = rest - legs
+    if 'leg_line' in c: h = np.array(c['leg_line']); leg = 1 - step(y, np.interp(out, h[:, 0], h[:, 1]), .05)  # bare hips: [distance from the middle, where the leg starts]
+    else: leg = np.maximum(1 - step(y, c['skirt_low'], .01), (1 - step(y, c.get('leg_top', c['skirt_low'] + .12), .05)) * (1 - step(leg_r, c['thigh'], .015)))
+    legs = rest * leg; rest = rest - legs
     for s, side in (('l', left), ('r', 1 - left)):
         kn = 1 - step(y, at('lowerleg.' + s)[1], .11); an = 1 - step(y, at('foot.' + s)[1] + .02, .05); to = step(z, at('toes.' + s)[2], .06)
         give('upperleg.' + s, legs * (1 - kn), side); give('lowerleg.' + s, legs * kn * (1 - an), side); give('foot.' + s, legs * kn * an * (1 - to), side); give('toes.' + s, legs * kn * an * to, side)
     belt = 1 - step(y, c['belt'], .10); skirt = rest * belt; torso = rest - skirt; mid = step(-x, 0, .12)
-    give('skirt.l', skirt * mid); give('skirt.r', skirt * (1 - mid))
+    if c.get('skirt', True): give('skirt.l', skirt * mid); give('skirt.r', skirt * (1 - mid))
+    else: torso = torso + skirt
+    if 'hair' in c: loose = torso * (1 - step(z, c['hair'][0], .05)) * step(y, c['hair'][1], .04); give('chest', loose); torso = torso - loose  # long hair moves with the back: [how far behind, how low]
     ch = step(y, at('chest')[1], .16); sp = step(y, at('spine')[1], .10); give('chest', torso * ch); give('spine', torso * (1 - ch) * sp); give('hips', torso * (1 - ch) * (1 - sp))
     return names, J, W
 

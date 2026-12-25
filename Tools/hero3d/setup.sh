@@ -16,7 +16,7 @@ say torch; uv pip install -q torch==2.14.1 torchvision==0.29.1 --index-url https
 python -c "import torch; print(torch.__version__, torch.__file__, torch.cuda.is_available())"
 say packages; uv pip install -q setuptools wheel ninja numpy pillow opencv-python-headless trimesh plyfile zstandard easydict tqdm transformers==4.57.3 'huggingface-hub<1' hf_transfer safetensors 'scikit-image>=0.22,<0.27' pyfqmr timm kornia einops accelerate
 mkdir -p src; cd src
-get(){ [ -d $2 ] || { git clone -q https://github.com/$1.git $2; git -C $2 checkout -q $3; git -C $2 submodule update -q --init --recursive; }; }
+get(){ [ -d $2 ] || { git init -q $2; git -C $2 fetch -q --depth 1 https://github.com/$1.git $3; git -C $2 checkout -q FETCH_HEAD; git -C $2 submodule update -q --init --recursive --depth 1; }; }
 get microsoft/TRELLIS.2 trellis 75fbf0183001ed9876c8dbb35de6b68552ee08bd & get JeffreyXiang/CuMesh cumesh 12289e1062f0603f2f0d0771b02e1395d247f26f & get JeffreyXiang/FlexGEMM flexgemm 6dd94a859c26ee8246888502eada3dd8ad85532e &
 get DreamTechAI/Direct3D-V3 direct3d 9429fd8d11ceaea421c8d80f233a675115764431 & get DreamTechAI/VecShape vecshape d92b1cb522ff1b5979ffd671cdbc343807f21bc4 & wait
 uv pip install -q "git+https://github.com/EasternJournalist/utils3d.git@9a4eb15e4021b67b12c460c7057d642626897ec8"

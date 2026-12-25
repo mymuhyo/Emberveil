@@ -1,0 +1,9 @@
+oak|a sturdy ancient oak tree, thick twisted trunk with big spreading roots, a wide low crown made of six to eight large rounded solid clumps of leaves, warm green with golden lit tops, a little moss on the trunk
+boulder|a cluster of three big angular mossy boulders sitting tightly together, grey-violet stone with chipped flat facets and warm lit edges, soft moss and tiny plants on top
+ruinwall|a straight low segment of an ancient ruined stone wall, about four times as wide as it is tall, two rows of large rough stone blocks with a flat worn capstone row, chipped corners, moss on the top, straight flat ends so copies can stand in a row
+pillar|a short thick broken round temple pillar on a square carved base, spiral carved band with faint blue glowing runes, chipped top, moss and one small vine
+rootwall|a straight low natural barrier segment, about four times as wide as it is tall, a huge fallen mossy tree trunk with roots, packed with boulders, ferns and small bushes, solid and closed, straight ends so copies can stand in a row
+tower|a defence tower of a fantasy arena game, octagonal carved stone body on a stepped base, bronze trim, four curved stone claws at the top holding one large glowing cyan crystal, small cyan banners, bold readable silhouette
+shrine|an ancient guardian shrine statue, a kneeling hooded stone giant holding a large glowing teal orb in both hands, mossy stone, round carved base
+gatepost|a square carved stone gate post with a heavy base and a pointed cap, a vertical line of glowing cyan runes on each side and a small cyan crystal on top
+warden|full body of a huge ancient stone golem warden standing upright on two thick legs, front view, arms held slightly away from the body, empty hands, bull-like stone head with two large curved horns, body of mossy grey boulders with glowing cyan rune cracks and a few violet crystals on the shoulders

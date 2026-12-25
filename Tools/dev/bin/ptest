@@ -1,5 +1,5 @@
 #!/bin/bash
 export UNITY_PROJECT_PATH=/home/muhyo/Projects/mlbb_clone/Emberveil
 /home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/bin/uc test run --mode PlayMode --async-tests --result-only >/dev/null 2>&1; sleep 14
-for i in 1 2 3 4 5 6 7 8 9 10 11 12; do o=$(timeout 12 unity command test.status 2>&1); echo "$o" | grep -q "status: completed\|1 of\|2 of\|summary" && break; sleep 4; done
+for i in $(seq 1 40); do o=$(timeout 12 unity command test.status 2>&1); echo "$o" | grep -q "status: completed\|1 of\|2 of\|summary" && break; sleep 4; done
 echo "$o" | grep -E "^summary|^error|^    (Drag|Exp|But)|tests failed" | cut -c1-200

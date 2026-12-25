@@ -39,13 +39,26 @@ def fit(v, f, cut, name):
             best.append(((im & ref).sum() / (im | ref).sum(), R.tolist()))
     best.sort(key=lambda x: -x[0]); print(name, 'outline match, best three:', [(round(float(b[0]), 3), b[1]) for b in best[:3]], 'as delivered:', round(float(next(b[0] for b in best if np.allclose(b[1], np.eye(3)))), 3), flush=True); return best
 
+def mend(v, f):
+    """The rebuilding step sometimes leaves points without a position. One is enough to make a whole body count as a crumb, so they move to the middle of their neighbours."""
+    bad = ~torch.isfinite(v).all(1); lost = int(bad.sum()); f = f.long()
+    for _ in range(20):
+        if not bad.any(): break
+        total, count = torch.zeros_like(v), torch.zeros(len(v), 1, device=v.device)
+        for i in range(3):
+            for j in range(3):
+                ok = bad[f[:, i]] & ~bad[f[:, j]]; total.index_add_(0, f[ok, i], v[f[ok, j]]); count.index_add_(0, f[ok, i], torch.ones(int(ok.sum()), 1, device=v.device))
+        now = bad & (count[:, 0] > 0); v = torch.where(now[:, None], total / count.clamp_min(1), v); bad = bad & ~now
+        if not now.any(): break
+    return torch.where(bad[:, None], torch.zeros_like(v), v), lost
+
 def make(hi_v, hi_f, sample, out, target=16000, size=2048, detail=None):
     """hi_*: full mesh, y up. sample(points on it) -> [colour rgb, metal, rough, alpha] in 0..1. detail: optional finer mesh for normals."""
     t0 = time.time(); say = lambda *a: print(f'[{time.time() - t0:5.0f}s] {out}', *a, flush=True)
     hi_v, hi_f = hi_v.float().cuda().contiguous(), hi_f.int().cuda().contiguous(); full = cumesh.cuBVH(hi_v, hi_f); say('full mesh', len(hi_v), len(hi_f))
     lo_, hi_ = hi_v.amin(0), hi_v.amax(0); res = 768; ext = (hi_ - lo_).max().item() * 1.02
     m = cumesh.CuMesh(); m.init(*cumesh.remeshing.remesh_narrow_band_dc(hi_v, hi_f, center=(lo_ + hi_) / 2, scale=(res + 3) / res * ext, resolution=res, band=1, project_back=.9, bvh=full))
-    say('rebuilt', m.num_faces); m.simplify(700_000); v, f = m.read(); keep = keep_visible(v, f); say('visible', int(keep.sum()), 'of', len(f)); m.init(v.contiguous(), f[keep].contiguous())
+    v, f = m.read(); v, lost = mend(v, f); m.init(v.contiguous(), f.contiguous()); say('rebuilt', m.num_faces, 'mended points', lost); m.simplify(700_000); v, f = m.read(); keep = keep_visible(v, f); say('visible', int(keep.sum()), 'of', len(f)); m.init(v.contiguous(), f[keep].contiguous())
     m.remove_unreferenced_vertices(); m.remove_small_connected_components(1e-5); m.fill_holes(max_hole_perimeter=5e-2); outer_v, outer_f = [x.clone() for x in m.read()]; shell = cumesh.cuBVH(outer_v, outer_f); on = vertex_normals(outer_v, outer_f)
     m.simplify(target); m.remove_duplicate_faces(); m.repair_non_manifold_edges(); m.remove_small_connected_components(2e-5); m.fill_holes(max_hole_perimeter=5e-2); lv, lf = [x.clone() for x in m.read()]; say('phone mesh', len(lv), len(lf)); ln = vertex_normals(lv, lf)
     m.init(lv.contiguous(), lf.contiguous()); v, f, uv, vm = m.uv_unwrap(compute_charts_kwargs=dict(threshold_cone_half_angle_rad=np.radians(75.), refine_iterations=2, global_iterations=2, smooth_strength=1), xatlas_pack_charts_kwargs=dict(padding=4, resolution=size), return_vmaps=True)

@@ -1,0 +1,2 @@
+import subprocess; print(subprocess.run(r'''cd /content/job; date +%T; head state_* 2>/dev/null; [ -f b1.log ] || { tail -n 6 setup.log | cut -c1-240; tail -n 7 fetch.log; tail -n 3 fetch.err; tail -n 4 run_all.log | cut -c1-300; }
+for f in b1 b2 b3; do [ -f $f.log ] && echo "== $f" && tr "\r" "\n" < $f.log | grep -E "^\[ *[0-9]+s\]|Error|error:|outline match" | grep -vE "acquire" | tail -n 15 | cut -c1-260; done; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader''', shell=True, capture_output=True, text=True).stdout)

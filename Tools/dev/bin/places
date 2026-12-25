@@ -1,0 +1,20 @@
+#!/bin/bash
+# places [build] [name,x,y ...] : pictures places by day and night on numbered sheets (shots/places_1.png ...); without names, one of every kind
+S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin
+if [ "$1" = build ]; then shift; $B/uc script recompile --wait --result-only 2>&1 | grep -E "error CS" && exit 1
+  $B/uc script eval 'Emberveil.EditorTools.WorldBuilder.Build(); return 1;' --timeout 280 --result-only 2>&1 | grep -o "Runtime Error.*" | sed 's/\\n/\n/g' | head -6 | cut -c1-220 | grep . && exit 1
+else $B/uc script eval 'UnityEditor.AssetDatabase.Refresh(); return 1;' --timeout 100 --result-only >/dev/null; fi
+[ $# = 0 ] && set -- court,0,-24 river,0,-9 overlook,-26,20 grove,-24,-18 vault,-38,-22 hall,-20,-30 middle,-12,0 north,-20,42 south,-20,-42 base,-66,0 basegate,-52,0 edge,-44,34
+L=""; N=""; for p in "$@"; do IFS=, read n x y <<< "$p"; L="$L(\"$n\",${x}f,${y}f),"; N="$N $n"; done
+sed "s/PLACES/$L/" $S/places.cs > $S/_p.cs; $B/uc script eval --file $S/_p.cs --timeout 250 --result-only
+cd $S/shots && uv run --no-project --with pillow python - $N <<'P'
+import sys
+from PIL import Image, ImageDraw, ImageFont
+n = sys.argv[1:]; font = ImageFont.load_default(34)
+for k in range(0, len(n), 4):
+    s = Image.new('RGB', (1920, 432 * len(n[k:k+4])))
+    for i, a in enumerate(n[k:k+4]):
+        for j in (0, 1): s.paste(Image.open(f'p_{a}_{j}.png').convert('RGB').resize((960, 432)), (960 * j, 432 * i))
+        ImageDraw.Draw(s).text((12, 432 * i + 6), a, fill=(255, 255, 0), font=font, stroke_width=3, stroke_fill=(0, 0, 0))
+    s.save(f'places_{k // 4 + 1}.png')
+P

@@ -1,0 +1,9 @@
+// Play Mode, in a match: graphics time per frame at several places, taking turns so that a slow moment hits all of them alike. Writes speed.txt after 30 s.
+var g=UnityEngine.Object.FindAnyObjectByType<Emberveil.Game>(); UnityEngine.Application.targetFrameRate=-1; UnityEngine.QualitySettings.vSyncCount=0;
+var names=new[]{"maw","middle lane","south basin","base","middle lane without fog of war"}; var at=new[]{new UnityEngine.Vector2(0f,21f),new UnityEngine.Vector2(0f,0f),new UnityEngine.Vector2(0f,-24f),new UnityEngine.Vector2(-64f,0f),new UnityEngine.Vector2(0f,0f)};
+g.Runner.Rig.Target=null; int n=names.Length; var all=new System.Collections.Generic.List<double>[n]; for(int i=0;i<n;i++) all[i]=new System.Collections.Generic.List<double>(); int last=0; float t0=UnityEngine.Time.unscaledTime; var ft=new UnityEngine.FrameTiming[1];
+UnityEditor.EditorApplication.CallbackFunction f=null; f=()=>{ if(UnityEngine.Time.frameCount==last) return; last=UnityEngine.Time.frameCount; float t=UnityEngine.Time.unscaledTime-t0; int phase=(int)(t/1.2f), k=phase%n;
+ UnityEngine.Shader.SetGlobalFloat("_EvFog",k==4?0f:1f); g.Runner.Rig.Pose(new UnityEngine.Vector3(at[k].x,22.4f,at[k].y-16.8f),new UnityEngine.Vector3(at[k].x,0f,at[k].y),38f,true);
+ UnityEngine.FrameTimingManager.CaptureFrameTimings(); if(t-phase*1.2f>0.4f && UnityEngine.FrameTimingManager.GetLatestTimings(1,ft)>0 && ft[0].gpuFrameTime>0) all[k].Add(ft[0].gpuFrameTime);
+ if(t>30f){ UnityEditor.EditorApplication.update-=f; UnityEngine.Shader.SetGlobalFloat("_EvFog",1f); string s=""; for(int i=0;i<n;i++){ all[i].Sort(); s+=names[i]+" "+(all[i].Count>0?all[i][all[i].Count/2].ToString("F2"):"?")+" ms ("+all[i].Count+")\n"; } System.IO.File.WriteAllText("/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/speed.txt",s); } };
+UnityEditor.EditorApplication.update+=f; return UnityEngine.QualitySettings.names.Length+" "+Emberveil.GraphicsTier.Ultra;
