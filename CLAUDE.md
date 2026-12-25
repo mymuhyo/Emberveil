@@ -33,7 +33,7 @@ Branch names look like `fix/hero-stage`. Commit messages start with `feat:`, `fi
 
 | Check | How | Needs |
 |---|---|---|
-| Rules tests | Unity Test Runner, Edit Mode | Unity |
+| Rules tests | `dotnet test Tools/simtests`, or Unity Test Runner, Edit Mode | The .NET 10 SDK, or Unity. GitHub also runs them on every pull request |
 | Play tests | Unity Test Runner, Play Mode, or `Tools/dev/bin/ptest` | Unity. `ptest` also needs the open Editor and the `unity` command |
 | Bot matches | `Tools/matchlab/run.sh 60 <name>` | The .NET SDK inside a Unity install in `~/Unity/Hub/Editor`. The Editor can stay closed |
 
