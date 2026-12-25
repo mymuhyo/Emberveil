@@ -1,6 +1,6 @@
 """Synthesises every sound and both music tracks from scratch.
-Run: uv run --with numpy Tools/make_audio.py"""
-import pathlib, wave
+Run: uv run --with numpy Tools/make_audio.py [effects] [places] [title] [battle]   (all of them without a name)"""
+import pathlib, sys, wave
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
@@ -47,9 +47,9 @@ def room(x, d=0.8, wet=0.25, tail=None):
     y = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(ir, size), size)[:n]
     y[:len(x)] = y[:len(x)] * wet + x; y[len(x):] *= wet
     return y
-def save(name, x, peak=0.85, stereo=False):
+def save(name, x, peak=0.85, stereo=False, loop=False):
     x = np.asarray(x); x = x / max(1e-9, np.abs(x).max()) * peak
-    if not stereo: x[-min(400, len(x)):] *= np.linspace(1, 0, min(400, len(x)))
+    if not stereo and not loop: x[-min(400, len(x)):] *= np.linspace(1, 0, min(400, len(x)))
     with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
         w.setnchannels(2 if stereo else 1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
@@ -103,6 +103,73 @@ def effects():
     save("bridge_shift", room(mix((0, band(noise(1.6), 60, 600) * env(1.6, .3, 1.5), 1.2), *[(i * .11, thump(70 + 9 * i, .3, .6), .5) for i in range(10)], (.2, bell(hz("E4"), 1.8, 1.8, .7), .5)), 1.2, .4), .85)
     save("victory", room(mix(*[(a, horn(hz(n), d), g) for a, n, d, g in ((0, "D4", .3, .5), (.2, "Gb4", .3, .5), (.4, "A4", .3, .5), (.6, "D5", 1.9, .6), (.6, "Gb4", 1.9, .4), (.6, "A4", 1.9, .4))], (.6, thump(46, 1, .7), 1.2), *[(.65 + i * .09, bell(hz(n), 1.6, 2.5, .5), .35) for i, n in enumerate(("D5", "Gb5", "A5", "D6", "Gb6"))]), 1.8, .45), .9)
     save("defeat", room(mix(*[(a, horn(hz(n), d), g) for a, n, d, g in ((0, "A4", .6, .5), (.5, "F4", .6, .5), (1.0, "D4", 1.9, .6), (1.0, "A3", 1.9, .4))], (1.0, thump(40, 1.2, .4), 1.1), (1.0, bell(hz("D3"), 2.4, 1.4, .3), .5)), 1.8, .45), .85)
+    # Places of the forest.
+    save("stone", room(mix((0, thump(52, .6, .6), 1), (0, band(noise(.5), 80, 700) * env(.5, .02, 6), .8), (.08, bell(hz("A3"), 1.6, 2.2, .4), .7), (.2, bell(hz("E5"), 1.4, 2.6, .5), .5), (.3, bell(hz("A5"), 1.3, 3, .5), .35)), 1.2, .4), .75)
+    save("spring", room(mix(*[(i * .055 + rng.uniform(0, .02), sweep(rng.uniform(500, 900), rng.uniform(1300, 2300), .11) * env(.11, .006, 16), .5) for i in range(9)], (0, band(noise(.7), 500, 3800) * env(.7, .05, 5), .5), (.12, bell(hz("D6"), .9, 4, .3), .4)), .9, .4), .65)
+    save("rune_rise", room(mix((0, whoosh(.8, 200, 2600, .75), .7), *[(.25 + i * .09, bell(hz(n), 1.2, 3, .5), .4) for i, n in enumerate(("D5", "A5", "E6"))]), 1.2, .45), .6)
+    save("rune", room(mix((0, whoosh(.3, 600, 6000, .3), .8), (0, thump(70, .3, .3), .6), *[(i * .05, bell(hz(n), 1.0, 3.5, .7), .5) for i, n in enumerate(("A4", "D5", "A5", "D6"))]), 1, .4), .75)
+    save("blessing", room(mix((0, fire(1.1) * env(1.1, .04, 3), 1.2), (0, thump(50, .6, .6), 1), (.05, horn(hz("D3"), .8), .5), *[(.1 + i * .1, bell(hz(n), 1.4, 2.6, .4), .4) for i, n in enumerate(("D4", "A4", "D5"))]), 1.2, .4), .8)
+    # The Maw: a rumble that swells before the boss climbs out, its landing, its roar and its blows.
+    save("maw_rumble", room(mix((0, band(noise(3.2), 24, 130) * np.linspace(.1, 1, int(SR * 3.2)) ** 1.7, 2.2), *[(rng.uniform(.3, 2.9), thump(rng.uniform(34, 60), .5, .5), rng.uniform(.2, .7)) for _ in range(9)], (.6, whoosh(2.6, 60, 700, .92), .8)), 1.4, .35), .9)
+    save("boss_land", room(mix((0, thump(34, 1.1, 1), 1.6), (.02, band(noise(1.5), 40, 700) * env(1.5, .004, 3), 1.6), *[(rng.uniform(.05, .8), thump(rng.uniform(60, 120), .25, 1), rng.uniform(.2, .5)) for _ in range(10)], (0, bell(98, 2.2, 1.6, .3), .5)), 1.6, .4), .98)
+    growl = lambda d, f: np.tanh(3 * sweep(f, f * .62, d) * (.55 + .45 * np.sin(2 * np.pi * 23 * t(d) + 3 * np.sin(2 * np.pi * 4 * t(d))))) * np.minimum(1, t(d) / .12) * np.minimum(1, (d - t(d)) / .7)
+    save("boss_roar", room(mix((0, band(growl(1.9, 92), 40, 900), 1), (0, band(growl(1.9, 139), 60, 1500), .6), (.03, band(noise(1.8), 200, 1900) * env(1.8, .15, 1.6), .7), (0, thump(44, .7, .5), .8)), 1.5, .45), .95)
+    save("boss_blow", room(mix((0, thump(46, .55, 1), 1.3), (.01, band(noise(.6), 70, 1100) * env(.6, .003, 8), 1)), .7, .3), .85)
+
+# ---- Places -------------------------------------------------------------------------
+# Sounds of places are loops without a seam. Filtered noise comes from an inverse Fourier transform, which is a circle by
+# nature; everything that swells does so in whole turns, and single sounds wrap around the end.
+
+def places():
+    global rng
+    rng = np.random.default_rng(23)     # its own dice, so new places never change the other sounds
+    def swell(d, turns, low, high, phase=0.0): return low + (high - low) * (.5 + .5 * np.sin(2 * np.pi * (turns * t(d) / d + phase)))
+    def around(d, sounds):
+        out = np.zeros(int(SR * d))
+        for at, s, g in sounds: out[(int(at * SR) + np.arange(len(s))) % len(out)] += s * g
+        return out
+    def ring(x, d=1.6, wet=.5):         # an echo that wraps around as well
+        ir = band(rng.normal(0, 1, int(SR * d)), 250, 4200) * np.exp(-5.5 / d * t(d)); ir /= np.sqrt((ir ** 2).sum())
+        return x + wet * np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(ir, len(x)), len(x))
+    drop = lambda f, d=.09: sweep(f, f * 1.9, d, .6) * env(d, .002, 34)
+    d = 12.0
+    # North: gusts through leaves. High leaf noise follows each gust a little later than the low wind.
+    save("amb_forest", band(noise(d), 90, 420) * swell(d, 2, .35, 1) * swell(d, 5, .6, 1, .3) + .55 * band(noise(d), 1800, 6500) * swell(d, 2, .10, 1, -.05) * swell(d, 7, .5, 1, .1), .5, loop=True)
+    # South: a hollow air under stone, and drops that echo.
+    drips = [(rng.uniform(0, d), drop(rng.uniform(620, 1500)), rng.uniform(.25, .9)) for _ in range(15)]
+    save("amb_ruin", ring(.40 * band(noise(d), 70, 190) * swell(d, 1, .6, 1) + .8 * around(d, drips), 2.2, .8), .5, loop=True)
+    # The river: a steady rush and hundreds of small bubbles.
+    bubbles = [(rng.uniform(0, d), drop(rng.uniform(380, 1700), rng.uniform(.03, .08)), rng.uniform(.05, .4) ** 1.3) for _ in range(900)]
+    save("amb_river", .5 * band(noise(d), 260, 1500) * swell(d, 3, .8, 1) + .16 * band(noise(d), 2400, 6000) * swell(d, 11, .6, 1) + .8 * around(d, bubbles), .5, loop=True)
+    # A base: the crystal hums in fifths and slowly beats. Every tone fits a whole number of times into the loop.
+    whole = lambda f: round(f * d) / d
+    hum = sum(g * np.sin(2 * np.pi * whole(f) * t(d)) * swell(d, k, .55, 1, p) for f, g, k, p in ((73.4, 1, 1, 0), (110, .7, 2, .3), (146.8, .5, 3, .6), (220.4, .28, 5, .1), (293.9, .16, 4, .8), (440.3, .07, 7, .4)))
+    save("amb_base", hum + .10 * band(noise(d), 500, 2200) * swell(d, 2, .3, 1), .45, loop=True)
+    # The Maw: something breathes far below.
+    breath = np.clip(np.sin(2 * np.pi * 3 * t(d) / d), 0, 1) ** 1.4 + .55 * np.clip(-np.sin(2 * np.pi * 3 * t(d) / d + .5), 0, 1) ** 2
+    save("amb_maw", band(noise(d), 34, 130) * (.45 + breath) + .32 * band(noise(d), 180, 700) * breath + .25 * np.sin(2 * np.pi * whole(41.2) * t(d)) * swell(d, 3, .5, 1), .6, loop=True)
+    # The rim of the map: thin high wind over the clouds.
+    save("amb_rim", band(noise(d), 300, 900) * swell(d, 2, .25, 1) * swell(d, 3, .5, 1, .4) + .5 * band(noise(d), 900, 1500) * swell(d, 3, 0, 1, .2) * swell(d, 5, .3, 1), .45, loop=True)
+    # Night in the grass: crickets that answer each other.
+    calls = []
+    for f, every, at in ((4150, .92, .1), (4620, 1.33, .5), (3820, 1.71, .9), (5050, 2.4, 1.4)):
+        n = round(d / every)
+        for i in range(n):
+            x = t(.34); calls.append((at + i * d / n, np.sin(2 * np.pi * f * x) * (.5 - .5 * np.cos(2 * np.pi * x * 3 / .34 * 3)) * np.sin(np.pi * x / .34), .3 if f < 4500 else .18))
+    save("amb_night", ring(around(d, calls), .7, .25) + .03 * band(noise(d), 200, 900), .30, loop=True)
+    # Single sounds that places play now and then.
+    def chirp(notes): return mix(*[(at, sweep(a, b, l, c) * np.sin(np.pi * np.linspace(0, 1, int(SR * l))) ** .7, g) for at, a, b, l, c, g in notes])
+    save("bird_1", room(chirp([(0, 3100, 4200, .09, 1, .8), (.13, 4300, 3300, .11, 1, 1), (.27, 3100, 4200, .09, 1, .8), (.40, 4300, 3000, .16, 1, 1)]), .9, .3), .4)
+    save("bird_2", room(chirp([(i * .085, 3700 - i * 90, 2900 - i * 60, .06, .6, .5 + .08 * i) for i in range(7)]), .9, .3), .4)
+    save("bird_3", room(chirp([(0, 2300, 2650, .22, 1, 1), (.27, 2650, 2050, .34, 1, .9)]), 1.1, .35), .4)
+    hoot = lambda f, l: (np.sin(2 * np.pi * f * t(l) * (1 + .01 * np.sin(np.pi * t(l) / l))) + .18 * np.sin(4 * np.pi * f * t(l))) * np.sin(np.pi * t(l) / l) ** .6
+    save("owl", room(mix((0, hoot(392, .22), .7), (.34, hoot(392, .16), .6), (.56, hoot(370, .62), 1)), 1.6, .5), .45)
+    save("drip", room(mix((0, drop(880), 1), (.16, drop(1320, .06), .25)), 1.8, .7), .4)
+    # A flock takes off: many quick wing beats that fade as they leave.
+    beats = [(at, whoosh(.07, 350, 2600, .3), g) for k in range(5) for i, at, g in [(i, k * .05 + i * rng.uniform(.047, .058), .9 * np.exp(-i * .13)) for i in range(20)]]
+    save("birds", room(mix(*beats, (.05, chirp([(0, 3300, 4100, .07, 1, .3), (.16, 3900, 3000, .08, 1, .3)]), .5)), .6, .2), .6)
+    # Stone of a building breaks open.
+    save("crack", room(mix((0, band(noise(.5), 300, 5200) * env(.5, .001, 20), 1), (0, thump(58, .5, .9), 1.1), *[(rng.uniform(.05, .7), band(noise(.12), 500, 4200) * env(.12, .001, 45), rng.uniform(.3, .8)) for _ in range(14)], (.12, bell(hz("D5"), 1.2, 3, 1), .22)), .8, .3), .8)
 
 # ---- Music -------------------------------------------------------------------------
 
@@ -156,6 +223,7 @@ def battle():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(3) as pool:
-        for job in [pool.submit(f) for f in (effects, title, battle)]: job.result()
+    jobs = {f.__name__: f for f in (effects, places, title, battle)}
+    with ProcessPoolExecutor(4) as pool:
+        for job in [pool.submit(jobs[name]) for name in sys.argv[1:] or jobs]: job.result()
     print(len(list(OUT.glob("*.wav"))), "sounds")

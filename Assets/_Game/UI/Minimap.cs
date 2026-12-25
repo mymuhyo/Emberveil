@@ -12,7 +12,9 @@ namespace Emberveil
         public Action<Vector3?> LookAt;
 
         MatchRunner _runner;
-        RawImage _ground;
+        /// <summary>Half the width and height of what the map shows: the land, without the empty clouds around it.</summary>
+        public const float ShownWidth = 84f, ShownHeight = 47f;
+        RawImage _ground, _fog;
         Texture2D _texture;
         MapMarks _marks;
         readonly Image[] _faces = new Image[10];
@@ -27,8 +29,15 @@ namespace Emberveil
             UiKit.Picture(rect, "shape_round", Palette.Ink.WithAlpha(0.72f), true);
             _ground = UiKit.Fill(rect, "Ground", 6, 6, 6, 6).gameObject.AddComponent<RawImage>();
             _ground.raycastTarget = false;
-            _texture = new Texture2D(320, 192, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            _texture = new Texture2D(MapGrid.Width, MapGrid.Height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             _ground.texture = _texture;
+            const float width = ShownWidth / MapLayout.HalfWidth, height = ShownHeight / MapLayout.HalfHeight;
+            _ground.uvRect = new Rect(0.5f - width * 0.5f, 0.5f - height * 0.5f, width, height);
+            _fog = UiKit.Fill(rect, "Fog", 6, 6, 6, 6).gameObject.AddComponent<RawImage>();
+            _fog.raycastTarget = false;
+            _fog.uvRect = _ground.uvRect;
+            _fog.color = new Color(0.05f, 0.03f, 0.13f, 0.58f);
+            _fog.enabled = false;
             _marks = UiKit.Fill(rect, "Marks", 6, 6, 6, 6).gameObject.AddComponent<MapMarks>();
             _marks.raycastTarget = false;
             _marks.Runner = runner;
@@ -61,6 +70,8 @@ namespace Emberveil
         {
             if (_runner == null || _runner.Sim == null) return;
             if (_phase != _runner.Sim.Nav.Phase) Paint(_phase = _runner.Sim.Nav.Phase);
+            bool fog = _runner.ViewerTeam >= 0 && FogView.Picture != null;
+            if (_fog.enabled != fog) { _fog.texture = FogView.Picture; _fog.enabled = fog; }
             for (int i = 0; i < 10; i++)
             {
                 Unit hero = _runner.Sim.Heroes[i];
@@ -74,32 +85,37 @@ namespace Emberveil
         }
 
         public static Vector2 ToMap(Vec2 p, Vector2 size) =>
-            new Vector2((p.X / MapLayout.HalfWidth * 0.5f + 0.5f) * size.x, (p.Y / MapLayout.HalfHeight * 0.5f + 0.5f) * size.y);
+            new Vector2((p.X / ShownWidth * 0.5f + 0.5f) * size.x, (p.Y / ShownHeight * 0.5f + 0.5f) * size.y);
 
+        /// <summary>One pixel for each cell of the map grid, so the picture is exactly what heroes can walk on.</summary>
         void Paint(int phase)
         {
-            var pixels = new Color32[_texture.width * _texture.height];
-            for (int y = 0; y < _texture.height; y++)
-                for (int x = 0; x < _texture.width; x++)
-                {
-                    var p = new Vec2((x + 0.5f) / _texture.width * 160f - 80f, (y + 0.5f) / _texture.height * 96f - 48f);
-                    Color c = Color.clear;
-                    float isle = MapLayout.DistanceToIsles(p);
-                    if (isle < 0.9f)
-                    {
-                        float lane = Mathf.Min(MapLayout.DistanceToLane(p, 0), Mathf.Min(MapLayout.DistanceToLane(p, 1), MapLayout.DistanceToLane(p, 2)));
-                        c = lane < 3f ? Palette.Path * 0.82f : Palette.GrassDeep;
-                        if (MapLayout.BrushAt(p) >= 0) c = Palette.Grass * 1.1f;
-                        if (isle > -0.4f) c = Palette.Cliff;
-                        c.a = 0.95f;
-                    }
-                    else if (MapLayout.IsGround(p, phase)) c = Palette.Frost.WithAlpha(0.9f);
-                    else if (MapLayout.IsGround(p, 1 - phase)) c = Palette.Frost.WithAlpha(0.16f);
-                    pixels[y * _texture.width + x] = c;
-                }
+            var pixels = new Color32[MapGrid.Width * MapGrid.Height];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = CellColor(i, phase);
             _texture.SetPixels32(pixels);
             _texture.Apply();
         }
+
+        static Color CellColor(int cell, int phase)
+        {
+            Vec2 p = MapGrid.CenterOf(cell);
+            GroundKind kind = MapGrid.KindOf(cell, phase), other = MapGrid.KindOf(cell, 1 - phase);
+            switch (kind)
+            {
+                case GroundKind.Void: return Color.clear;
+                case GroundKind.Wall when other == GroundKind.Floor: return Color.Lerp(Wall, Palette.Frost, 0.45f);
+                case GroundKind.Wall: return Wall;
+                case GroundKind.Ledge: return Palette.Cliff * 0.75f;
+                case GroundKind.Chasm: return other == GroundKind.Floor ? Palette.Frost.WithAlpha(0.3f) : Palette.Ink.WithAlpha(0.6f);
+            }
+            if (other != GroundKind.Floor || MapLayout.InChasm(p)) return Palette.Frost;
+            if (MapLayout.BrushAt(p) >= 0) return Brush;
+            if (MapLayout.OnLane(p) || MapLayout.InBase(p)) return Palette.Path * 0.82f;
+            int level = MapLayout.LevelAt(p);
+            return level > 0 ? Palette.Grass * 1.15f : level < 0 ? River : Palette.GrassDeep;
+        }
+
+        static readonly Color Wall = new Color(0.13f, 0.11f, 0.21f, 0.95f), River = new Color(0.20f, 0.36f, 0.50f, 0.95f), Brush = new Color(0.47f, 0.60f, 0.22f, 0.95f);
 
         public void OnPointerDown(PointerEventData e) => Look(e);
         public void OnDrag(PointerEventData e) => Look(e);
@@ -110,7 +126,7 @@ namespace Emberveil
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_marks.rectTransform, e.position, e.pressEventCamera, out var local);
             Rect r = _marks.rectTransform.rect;
             float x = Mathf.Clamp01((local.x - r.xMin) / r.width), y = Mathf.Clamp01((local.y - r.yMin) / r.height);
-            LookAt?.Invoke(new Vector3((x - 0.5f) * 160f, 0f, (y - 0.5f) * 96f));
+            LookAt?.Invoke(new Vector3((x - 0.5f) * 2f * ShownWidth, 0f, (y - 0.5f) * 2f * ShownHeight));
         }
     }
 
@@ -125,17 +141,57 @@ namespace Emberveil
             mesh.Clear();
             if (Runner == null || Runner.Sim == null) return;
             Rect r = rectTransform.rect;
+            foreach (var spot in Runner.Sim.Spots) Mark(mesh, spot, Minimap.ToMap(spot.Position, r.size) + r.min);
             foreach (var u in Runner.Sim.Units)
             {
                 if (!u.Alive || u.IsHero || (Runner.ViewerTeam >= 0 && !u.IsStructure && !u.VisibleTo[Runner.ViewerTeam])) continue;
                 Vector2 p = Minimap.ToMap(u.Position, r.size) + r.min;
                 Color c = Palette.Team(u.Team);
                 if (u.IsStructure) { Diamond(mesh, p, u.Kind == UnitKind.Core ? 15f : u.Kind == UnitKind.Guardian ? 12f : 10f, Palette.Ink); Diamond(mesh, p, u.Kind == UnitKind.Core ? 11f : u.Kind == UnitKind.Guardian ? 9f : 7f, c); }
-                else if (u.IsMonster) Diamond(mesh, p, u.Kind == UnitKind.Boss ? 11f : u.Kind == UnitKind.Shrine ? 9f : 6f, c);
+                else if (u.IsMonster) Diamond(mesh, p, u.Kind == UnitKind.Boss ? 11f : u.Kind == UnitKind.Shrine ? 9f : u.Camp == CampKind.Elder ? 8f : u.Camp == CampKind.Pack ? 4f : 6f, u.Kind == UnitKind.Camp && u.Camp == CampKind.Elder ? Palette.Cinder : c);
                 else Square(mesh, p, 2.6f, c);
             }
         }
 
+        /// <summary>Stones are rings in the colour of their team, springs green crosses, runes small stars. Used up ones fade, as far as the player's team knows.</summary>
+        void Mark(VertexHelper mesh, Spot spot, Vector2 p)
+        {
+            int team = Runner.ViewerTeam;
+            bool ready = Runner.Sim.Time >= (team < 0 ? spot.ReadyAt : spot.KnownReadyAt[team]);
+            switch (spot.Kind)
+            {
+                case SpotKind.Stone:
+                    Color owner = spot.Owner < 0 ? Palette.Text : Palette.Team(spot.Owner);
+                    Hexagon(mesh, p, 8.5f, Palette.Ink); Hexagon(mesh, p, 6.8f, owner); Hexagon(mesh, p, 4.2f, Palette.Ink); Hexagon(mesh, p, 2.4f, owner);
+                    break;
+                case SpotKind.Spring:
+                    if (ready) Cross(mesh, p, 7f, 3.6f, Palette.Ink);
+                    Cross(mesh, p, 5.6f, 2.2f, ready ? Palette.Heal : Palette.Heal.WithAlpha(0.3f));
+                    break;
+                default:
+                    if (!ready) break;
+                    Color rune = team < 0 || spot.KnowsRune[team] ? SpotView.ColorOf(spot.Rune) : Palette.Text;
+                    Star(mesh, p, 10.5f, 4.2f, Palette.Ink); Star(mesh, p, 8.6f, 2.8f, rune);
+                    break;
+            }
+        }
+
+        static void Cross(VertexHelper mesh, Vector2 p, float s, float w, Color c)
+        {
+            Quad(mesh, p + new Vector2(-s, -w), p + new Vector2(-s, w), p + new Vector2(s, w), p + new Vector2(s, -w), c);
+            Quad(mesh, p + new Vector2(-w, -s), p + new Vector2(-w, s), p + new Vector2(w, s), p + new Vector2(w, -s), c);
+        }
+        static void Star(VertexHelper mesh, Vector2 p, float s, float w, Color c)
+        {
+            Quad(mesh, p + Vector2.left * s, p + Vector2.up * w, p + Vector2.right * s, p + Vector2.down * w, c);
+            Quad(mesh, p + Vector2.left * w, p + Vector2.up * s, p + Vector2.right * w, p + Vector2.down * s, c);
+        }
+        static void Hexagon(VertexHelper mesh, Vector2 p, float s, Color c)
+        {
+            float x = s * 0.866f, y = s * 0.5f;
+            Quad(mesh, p + new Vector2(0f, s), p + new Vector2(x, y), p + new Vector2(x, -y), p + new Vector2(0f, -s), c);
+            Quad(mesh, p + new Vector2(0f, -s), p + new Vector2(-x, -y), p + new Vector2(-x, y), p + new Vector2(0f, s), c);
+        }
         static void Square(VertexHelper mesh, Vector2 p, float s, Color c) => Quad(mesh, p + new Vector2(-s, -s), p + new Vector2(-s, s), p + new Vector2(s, s), p + new Vector2(s, -s), c);
         static void Diamond(VertexHelper mesh, Vector2 p, float s, Color c) => Quad(mesh, p + Vector2.left * s, p + Vector2.up * s, p + Vector2.right * s, p + Vector2.down * s, c);
 

@@ -1,0 +1,3 @@
+#!/bin/bash
+# bake "<hero>,<right hand>,<left hand>,<triangles>;..." : bakes only these heroes and refreshes the clip list
+D=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; sed "s/JOBS/$1/" $D/bake.cs > $D/_bk.cs; $D/bin/uc script eval --file $D/_bk.cs --timeout ${2:-300} --result-only | cut -c1-900

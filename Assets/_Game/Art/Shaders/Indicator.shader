@@ -1,6 +1,6 @@
 Shader "Emberveil/Indicator"
 {
-    // Ground markers for aiming, ranges, warnings and selection, drawn on a flat quad.
+    // Ground markers for aiming, ranges, warnings and selection. The mesh is flat and bends over the ground here.
     Properties
     {
         [HDR] _Color("Colour", Color) = (1,1,1,1)
@@ -25,11 +25,16 @@ Shader "Emberveil/Indicator"
                 half4 _Color;
                 half _Shape, _Fill, _HalfAngle, _Soft;
             CBUFFER_END
+            // Set once by GroundHeight: xy = half size of the map, zw = 1 / size of the texture.
+            TEXTURE2D(_EvHeightMap); SAMPLER(sampler_EvHeightMap);
+            float4 _EvHeightMapSize;
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
             Varyings Vert(float4 positionOS : POSITION, float2 uv : TEXCOORD0)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(positionOS.xyz);
+                float3 positionWS = TransformObjectToWorld(positionOS.xyz);
+                positionWS.y += SAMPLE_TEXTURE2D_LOD(_EvHeightMap, sampler_EvHeightMap, (positionWS.xz + _EvHeightMapSize.xy) * _EvHeightMapSize.zw, 0).r;
+                o.positionCS = TransformWorldToHClip(positionWS);
                 o.uv = uv * 2.0 - 1.0;
                 return o;
             }

@@ -22,6 +22,14 @@ namespace Emberveil
         readonly Dictionary<int, UnitView> _byId = new Dictionary<int, UnitView>();
         readonly Dictionary<string, Stack<UnitView>> _pool = new Dictionary<string, Stack<UnitView>>();
         BridgeView[] _bridges;
+        public SpotView[] Spots { get; private set; } = Array.Empty<SpotView>();
+        WorldLook _look;
+        MawView _maw;
+        FloorLight[] _floors = Array.Empty<FloorLight>();
+        readonly FogView _fog = new FogView();
+        /// <summary>The boss while it lives, whether the player sees it or not.</summary>
+        public UnitView Boss { get; private set; }
+        public MawView Maw => _maw;
         float _debt;
 
         public UnitView ViewOf(int id) => _byId.TryGetValue(id, out var view) ? view : null;
@@ -33,7 +41,12 @@ namespace Emberveil
             Sim = new MatchSim(config);
             Player = config.PlayerSlot >= 0 ? Sim.Heroes[config.PlayerSlot] : null;
             _bridges = FindObjectsByType<BridgeView>();
-            foreach (var bridge in _bridges) bridge.SetPhase(Sim.Nav.Phase, true);
+            Spots = FindObjectsByType<SpotView>();
+            _look = FindAnyObjectByType<WorldLook>();
+            _maw = FindAnyObjectByType<MawView>();
+            _floors = FindObjectsByType<FloorLight>(FindObjectsInactive.Include);
+            ShowPhase(Sim.Nav.Phase, true);
+            _fog.Begin();
             _debt = 0f;
             Paused = false;
             AddMissingViews();
@@ -49,8 +62,9 @@ namespace Emberveil
         {
             bool running = Sim.Winner < 0;
             for (int i = Mathf.RoundToInt(seconds / MatchSim.Dt); i > 0 && Sim.Winner < 0; i--) Sim.Step();
-            foreach (var bridge in _bridges) bridge.SetPhase(Sim.Nav.Phase, true);
+            ShowPhase(Sim.Nav.Phase, true);
             foreach (var view in Views) { view.Sync(); view.Sync(); }
+            _fog.Begin();
             AddMissingViews();
             // Skipped steps play no effects, but the end of the match must still be announced.
             if (running && Sim.Winner >= 0)
@@ -64,10 +78,18 @@ namespace Emberveil
             Views.Clear();
             _byId.Clear();
             Sim = null;
+            // Menus always show the arena by day.
+            if (_look != null) _look.SetPhase(0, true);
+            foreach (var spot in Spots) if (spot != null) spot.Rest();
+            if (_maw != null) _maw.Rest();
+            foreach (var floor in _floors) floor.Rest();
+            FogView.Lift();
             Player = null;
             PlayerView = null;
             if (Rig != null) Rig.Target = null;
         }
+
+        void OnDestroy() => FogView.Lift();
 
         public void SetPaused(bool paused)
         {
@@ -89,17 +111,38 @@ namespace Emberveil
                 }
             }
             float alpha = _debt / MatchSim.Dt;
+            foreach (var spot in Spots) spot.Show(Sim.Spots[spot.Index], ViewerTeam, Sim.Time, Time.deltaTime);
+            Boss = Views.Find(view => view.Unit.Kind == UnitKind.Boss && view.Unit.Alive);
+            if (_maw != null) _maw.Show(Sim, Boss, Paused ? 0f : Time.deltaTime);
+            foreach (var floor in _floors) floor.Show(Sim, Paused ? 0f : Time.deltaTime);
+            _fog.Show(Sim, ViewerTeam, Paused ? 0f : Time.deltaTime);
+            int shown = 0;
             for (int i = Views.Count - 1; i >= 0; i--)
             {
                 UnitView view = Views[i];
                 view.Hidden = view.Unit.Team == ViewerTeam && Sim.IsHidden(view.Unit);
+                if (view.Unit.IsStructure)
+                {
+                    Unit target = view.Unit.TargetId >= 0 ? Sim.Find(view.Unit.TargetId) : null;
+                    view.AimAt = target != null && target.Alive ? GroundHeight.Place(target.Position) : (Vector3?)null;
+                }
                 view.Refresh(alpha, Time.deltaTime, ViewerTeam, Time.time);
+                // Grass bends and water ripples only around heroes the player may see, or they would give enemies away.
+                if (view.Unit.IsHero && view.Unit.Alive && view.Shown && shown < _heroPlaces.Length) {
+                    _heroPlaces[shown++] = new Vector4(view.Position.x, view.Position.y, view.Position.z, 1f);
+                    Birds.Startle(view.Position, 2.6f);
+                }
                 if (!view.Gone) continue;
                 Views.RemoveAt(i);
                 _byId.Remove(view.Unit.Id);
                 Release(view);
             }
+            while (shown < _heroPlaces.Length) _heroPlaces[shown++] = Vector4.zero;
+            Shader.SetGlobalVectorArray(HeroPlaces, _heroPlaces);
         }
+
+        static readonly int HeroPlaces = Shader.PropertyToID("_EvHeroes");
+        readonly Vector4[] _heroPlaces = new Vector4[10];
 
         void Step()
         {
@@ -113,6 +156,13 @@ namespace Emberveil
                 Happened?.Invoke(e);
                 if (Sim == null) return;
             }
+        }
+
+        /// <summary>Moves the bridges, the gates and the light of the arena to one side of the tide.</summary>
+        void ShowPhase(int phase, bool instant)
+        {
+            foreach (var bridge in _bridges) bridge.SetPhase(phase, instant);
+            if (_look != null) _look.SetPhase(phase, instant);
         }
 
         void AddMissingViews()
@@ -143,7 +193,7 @@ namespace Emberveil
                 case SimEventType.Cast: ViewOf(e.Source)?.OnCast(e.Index, e.Value); break;
                 case SimEventType.AttackHit: ViewOf(e.Target)?.OnHit(Color.white, e.Flag); break;
                 case SimEventType.AbilityHit: ViewOf(e.Target)?.OnHit(Palette.Ember, true); break;
-                case SimEventType.BridgeShift: foreach (var bridge in _bridges) bridge.SetPhase(e.Index, false); break;
+                case SimEventType.BridgeShift: ShowPhase(e.Index, false); break;
                 case SimEventType.MatchEnd:
                     foreach (var view in Views)
                         if (view.Unit.IsHero && view.Unit.Alive) view.PlayOnce(view.Unit.Team == e.Index ? "Skeletons_Taunt_Longer" : "Hit_B", 0.8f);

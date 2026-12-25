@@ -1,3 +1,4 @@
+using Emberveil.Sim;
 using UnityEngine;
 
 namespace Emberveil
@@ -57,7 +58,7 @@ namespace Emberveil
                 Camera.fieldOfView = Mathf.Lerp(Camera.fieldOfView, _poseView, ease);
                 return;
             }
-            if (Target != null) _focus = Vector3.Lerp(_focus, new Vector3(Target.position.x, 0f, Target.position.z), 1f - Mathf.Exp(-14f * dt));
+            if (Target != null) _focus = Vector3.Lerp(_focus, new Vector3(Target.position.x, GroundHeight.At(Target.position.x, Target.position.z), Target.position.z), 1f - Mathf.Exp(-14f * dt));
             _lead = Vector3.Lerp(_lead, Lead, 1f - Mathf.Exp(-6f * dt));
             _trauma = Mathf.Max(0f, _trauma - dt * 1.9f);
 
@@ -65,8 +66,8 @@ namespace Emberveil
             float shake = _trauma * _trauma, t = Time.unscaledTime * 24f;
             Vector3 jitter = new Vector3(Mathf.PerlinNoise(t, 1f) - 0.5f, Mathf.PerlinNoise(2f, t) - 0.5f, 0f) * (shake * 1.5f);
             Vector3 focus = _focus + _lead;
-            focus.x = Mathf.Clamp(focus.x, -72f, 72f);
-            focus.z = Mathf.Clamp(focus.z, -40f, 42f);
+            focus.x = Mathf.Clamp(focus.x, -MapLayout.HalfWidth + 8f, MapLayout.HalfWidth - 8f);
+            focus.z = Mathf.Clamp(focus.z, -MapLayout.HalfHeight + 8f, MapLayout.HalfHeight - 6f);
             transform.SetPositionAndRotation(focus + rotation * (Vector3.back * Distance + jitter), rotation * Quaternion.Euler(0f, 0f, (Mathf.PerlinNoise(t, 9f) - 0.5f) * shake * 3f));
         }
     }

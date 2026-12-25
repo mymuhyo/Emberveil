@@ -60,7 +60,7 @@ namespace Emberveil.Sim
                         Cooldown = 8, CooldownPerRank = 0.8f, ManaCost = 35, Range = 6, Radius = 2f, CastTime = 0.05f, Damage = 70, DamagePerRank = 38, AttackRatio = 0.75f, BuffTime = 1.5f, MoveBonus = 0.2f },
                     new AbilityDef { Name = "Quillfan", Description = "Throws five quills in a fan.", Kind = AbilityKind.Skillshot, DamageType = DamageType.Physical,
                         Cooldown = 7, CooldownPerRank = 0.6f, ManaCost = 40, Range = 8, Radius = 0.7f, Damage = 60, DamagePerRank = 28, AttackRatio = 0.45f, Count = 5, SpreadDegrees = 44, ProjectileSpeed = 26 },
-                    new AbilityDef { Name = "Nightfold", Description = "Appears behind an enemy hero and strikes, hitting harder the more hurt they are.", Kind = AbilityKind.Pounce, DamageType = DamageType.Physical,
+                    new AbilityDef { Name = "Nightfold", Description = "Appears behind an enemy hero and strikes harder the more hurt they are.", Kind = AbilityKind.Pounce, DamageType = DamageType.Physical,
                         Cooldown = 38, CooldownPerRank = 5, ManaCost = 80, Range = 9, Damage = 170, DamagePerRank = 90, AttackRatio = 0.9f, Execute = 0.18f },
                 },
             },

@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: tamsin
-  m_Shader: {fileID: 4800000, guid: 249fadc5d577b596e83597b8ab3a643e, type: 3}
+  m_Shader: {fileID: 4800000, guid: 0a35e31bab9c4f34792fb3825b587698, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -24,20 +24,36 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 7ad86d6cf680a817faebff8ecd41a100, type: 3}
+        m_Texture: {fileID: 2800000, guid: 0549d4f3439dd472fb2dd9171aba11bc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 2800000, guid: 3dceaeafe02f06e2f807e9cfb82dd4f3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 7894da89fd7a061d6ab93fe4a3d79f80, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _DetailStrength: 1
     - _Dissolve: 0
+    - _FootLight: 1.15
     - _Mark: 0
     - _Rim: 0.7
+    - _Shine: 1
+    - _Tall: 2.55
+    - _TopLight: 2
+    - _Veil: 0
     - _VertexTint: 0
+    - _Vivid: 1.12
     - _Wind: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Emission: {r: 0, g: 0, b: 0, a: 0}
     - _Flash: {r: 1, g: 1, b: 1, a: 0}
+    - _GlowColor: {r: 0.2, g: 1.8, b: 1.5, a: 1}
     - _TeamColor: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

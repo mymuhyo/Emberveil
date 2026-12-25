@@ -18,7 +18,7 @@ Shader "Emberveil/Glow"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma shader_feature_local_fragment _SHAPE_DOT _SHAPE_STAR _SHAPE_RING _SHAPE_STREAK _SHAPE_SMOKE _SHAPE_SLASH _SHAPE_SCORCH _SHAPE_SHADOW
+            #pragma shader_feature_local _SHAPE_DOT _SHAPE_STAR _SHAPE_RING _SHAPE_STREAK _SHAPE_SMOKE _SHAPE_SLASH _SHAPE_SCORCH _SHAPE_SHADOW
             #include "EmberveilLighting.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
@@ -29,7 +29,13 @@ Shader "Emberveil/Glow"
             Varyings Vert(Attributes v)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(positionWS);
+                #if defined(_SHAPE_RING) || defined(_SHAPE_SCORCH)
+                // Shapes that lie on the ground are tested a little closer to the camera, so a slope does not cut them.
+                float4 nearer = TransformWorldToHClip(positionWS + GetWorldSpaceNormalizeViewDir(positionWS) * 0.7);
+                o.positionCS.z = nearer.z / nearer.w * o.positionCS.w;
+                #endif
                 // z is the particle's age from 0 to 1, for the shapes that change over time.
                 o.uv = float3(v.uv.xy * 2.0 - 1.0, v.uv.z);
                 o.color = v.color * _Color;

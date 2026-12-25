@@ -25,19 +25,23 @@ namespace Emberveil.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        static void BuildClips()
+        public static void BuildClips()
         {
             var library = AssetDatabase.LoadAssetAtPath<ClipLibrary>(Out + "Clips.asset");
             if (library == null) { library = ScriptableObject.CreateInstance<ClipLibrary>(); AssetDatabase.CreateAsset(library, Out + "Clips.asset"); }
             // Only clips that a unit actually uses, so the build does not carry the whole pack.
             string source = File.ReadAllText("Assets/_Game/View/UnitLook.cs") + File.ReadAllText("Assets/_Game/View/UnitView.cs") + File.ReadAllText("Assets/_Game/View/MatchRunner.cs");
             var used = new Dictionary<string, AnimationClip>();
-            foreach (string file in Directory.GetFiles(Art + "Models/Animations", "*.fbx"))
-                foreach (var clip in AssetDatabase.LoadAllAssetsAtPath(file).OfType<AnimationClip>())
-                    if (!clip.name.StartsWith("__") && source.Contains("\"" + clip.name + "\"")) used[clip.name] = clip;
+            foreach (var clip in AllClips()) if (source.Contains("\"" + clip.name + "\"")) used[clip.name] = clip;
+            foreach (string file in Directory.GetFiles(HeroImporter.Source, "*_clips.asset"))
+                foreach (var clip in AssetDatabase.LoadAllAssetsAtPath(file).OfType<AnimationClip>()) used[clip.name] = clip;
             library.clips = used.Values.ToArray();
             EditorUtility.SetDirty(library);
         }
+
+        /// <summary>Every clip in the animation packs.</summary>
+        public static IEnumerable<AnimationClip> AllClips() => Directory.GetFiles(Art + "Models/Animations", "*.fbx")
+            .SelectMany(file => AssetDatabase.LoadAllAssetsAtPath(file).OfType<AnimationClip>()).Where(clip => !clip.name.StartsWith("__"));
 
         static void BuildMaterials()
         {
@@ -248,21 +252,25 @@ namespace Emberveil.EditorTools
             camera.fieldOfView = 20f;
             camera.targetTexture = target;
             var texture = new Texture2D(size, size, TextureFormat.RGB24, false);
-            var backgrounds = new Dictionary<string, Color>
+            // Colour behind the hero, how far above the neck the middle is, how far away the camera stands, and the turn of the body.
+            var shots = new Dictionary<string, (Color back, float rise, float distance, float turn)>
             {
-                ["orrin"] = new Color(0.72f, 0.50f, 0.20f), ["brakka"] = new Color(0.68f, 0.26f, 0.20f), ["sable"] = new Color(0.38f, 0.26f, 0.62f),
-                ["ilyra"] = new Color(0.78f, 0.42f, 0.30f), ["tamsin"] = new Color(0.20f, 0.50f, 0.42f),
+                ["orrin"] = (new Color(0.72f, 0.50f, 0.20f), 0.16f, 3.3f, 205f), ["brakka"] = (new Color(0.60f, 0.24f, 0.18f), 0.10f, 3.7f, 195f), ["sable"] = (new Color(0.38f, 0.26f, 0.62f), 0.14f, 3.3f, 205f),
+                ["ilyra"] = (new Color(0.24f, 0.34f, 0.52f), 0.20f, 3.9f, 205f), ["tamsin"] = (new Color(0.20f, 0.50f, 0.42f), 0.15f, 3.3f, 180f),
             };
-            foreach (var pair in backgrounds)
+            foreach (var pair in shots)
             {
-                Vector3 at = new Vector3(0f, 300f, 0f);
-                var hero = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"{Out}Characters/{pair.Key}.prefab"), at, Quaternion.Euler(0f, 205f, 0f));
-                string idle = pair.Key == "sable" ? "Skeletons_Idle" : UnitLook.Hero(Emberveil.Sim.Catalog.HeroIndex(pair.Key)).Idle;
-                AssetDatabase.LoadAssetAtPath<ClipLibrary>(Out + "Clips.asset").clips.First(c => c.name == idle).SampleAnimation(hero, pair.Key == "sable" ? 0.75f : 0.2f);
-                camera.backgroundColor = pair.Value;
+                var shot = pair.Value;
+                var hero = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"{Out}Characters/{pair.Key}.prefab"), new Vector3(0f, 300f, 0f), Quaternion.Euler(0f, shot.turn, 0f));
+                var look = UnitLook.Hero(Emberveil.Sim.Catalog.HeroIndex(pair.Key));
+                UnitLook.ShowFullDetail(hero, look.Prefab);
+                AssetDatabase.LoadAssetAtPath<ClipLibrary>(Out + "Clips.asset").clips.First(c => c.name == look.Body + "/" + look.Idle).SampleAnimation(hero, 0.2f);
+                // Weapons held in front would cover the face.
+                foreach (var weapon in hero.GetComponentsInChildren<MeshRenderer>()) weapon.enabled = false;
+                camera.backgroundColor = shot.back;
                 // Frame the face wherever the pose puts it.
-                Vector3 face = hero.GetComponentsInChildren<Transform>().First(t => t.name == "head").position + new Vector3(0f, 0.32f, 0f);
-                camera.transform.position = face + new Vector3(0f, 0.35f, -5.4f);
+                Vector3 face = hero.GetComponentsInChildren<Transform>().First(t => t.name == "head").position + new Vector3(0f, shot.rise, 0f);
+                camera.transform.position = face + new Vector3(0f, 0.1f, -shot.distance);
                 camera.transform.LookAt(face);
                 camera.Render();
                 RenderTexture.active = target;

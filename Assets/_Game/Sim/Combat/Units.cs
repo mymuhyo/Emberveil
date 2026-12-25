@@ -178,6 +178,10 @@ namespace Emberveil.Sim
             if (u.Stunned) { u.Windup = 0f; return; }
             if (TickWindup(u)) return;
 
+            // One hit wakes the whole pack.
+            if (u.Camp == CampKind.Pack && u.Kind == UnitKind.Camp)
+                foreach (var mate in Units)
+                    if (mate.CampIndex == u.CampIndex && mate.LastDamagedAt > u.LastDamagedAt + 0.5f) (u.LastDamagedAt, u.LastAttackerId) = (mate.LastDamagedAt, mate.LastAttackerId);
             Unit target = Find(u.LastAttackerId);
             bool angry = Time - u.LastDamagedAt < 4f && target != null && target.Alive && Vec2.Distance(target.Position, u.Home) < 11f;
             if (angry)

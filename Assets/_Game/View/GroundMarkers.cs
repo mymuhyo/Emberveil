@@ -19,6 +19,7 @@ namespace Emberveil
             public void Set(Vector3 at, float yaw, Vector2 size, Color color, float soft, float fill = 1f, float height = 0.08f)
             {
                 Renderer.enabled = true;
+                // The shader adds the height of the ground under every corner of the mesh.
                 Transform.SetPositionAndRotation(new Vector3(at.x, height, at.z), Quaternion.Euler(0f, yaw, 0f));
                 Transform.localScale = new Vector3(size.x, 1f, size.y);
                 Material.SetColor(ColorId, color);
@@ -29,25 +30,48 @@ namespace Emberveil
 
         static readonly int ColorId = Shader.PropertyToID("_Color"), SoftId = Shader.PropertyToID("_Soft"), FillId = Shader.PropertyToID("_Fill"), AngleId = Shader.PropertyToID("_HalfAngle");
 
-        Mesh _quad;
+        Mesh _sheet, _patch;
         Marker _range, _area, _line, _cone, _self, _target;
-        readonly List<Marker> _towers = new List<Marker>(), _zones = new List<Marker>();
+        readonly List<Marker> _towers = new List<Marker>(), _zones = new List<Marker>(), _stones = new List<Marker>();
 
         void Awake()
         {
-            _quad = new Mesh { name = "Marker" };
-            _quad.vertices = new[] { new Vector3(-1, 0, -1), new Vector3(-1, 0, 1), new Vector3(1, 0, 1), new Vector3(1, 0, -1) };
-            _quad.uv = new[] { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) };
-            _quad.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            GroundHeight.SendToShaders();
+            _sheet = Sheet(40);
+            _patch = Sheet(6);
             _range = Create("Circle"); _area = Create("Circle"); _line = Create("Line"); _cone = Create("Cone");
-            _self = Create("Circle"); _target = Create("Circle");
+            _self = Create("Circle", true); _target = Create("Circle", true);
         }
 
-        public Marker Create(string shape)
+        void OnDestroy() { Destroy(_sheet); Destroy(_patch); }
+
+        /// <summary>A flat square cut fine enough to bend over slopes. It reaches from -1 to 1.</summary>
+        static Mesh Sheet(int cells)
+        {
+            int side = cells + 1;
+            var vertices = new Vector3[side * side];
+            var uv = new Vector2[side * side];
+            var triangles = new int[cells * cells * 6];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                uv[i] = new Vector2(i % side, i / side) / cells;
+                vertices[i] = new Vector3(uv[i].x * 2f - 1f, 0f, uv[i].y * 2f - 1f);
+            }
+            for (int i = 0, t = 0; i < cells * cells; i++)
+            {
+                int a = i / cells * side + i % cells;
+                triangles[t++] = a; triangles[t++] = a + side; triangles[t++] = a + side + 1;
+                triangles[t++] = a; triangles[t++] = a + side + 1; triangles[t++] = a + 1;
+            }
+            return new Mesh { name = "Marker", vertices = vertices, uv = uv, triangles = triangles, bounds = new Bounds(Vector3.zero, new Vector3(2f, 6f, 2f)) };
+        }
+
+        /// <param name="small">For rings around one unit, which need fewer corners.</param>
+        public Marker Create(string shape, bool small = false)
         {
             var go = new GameObject("Marker", typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(transform, false);
-            go.GetComponent<MeshFilter>().sharedMesh = _quad;
+            go.GetComponent<MeshFilter>().sharedMesh = small ? _patch : _sheet;
             var r = go.GetComponent<MeshRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var m = new Material(Resources.Load<Material>("Materials/Indicator" + shape));
@@ -101,6 +125,7 @@ namespace Emberveil
         {
             foreach (var m in _towers) m.Visible = false;
             foreach (var m in _zones) m.Visible = false;
+            foreach (var m in _stones) m.Visible = false;
             _self.Visible = _target.Visible = false;
             if (runner == null || runner.Sim == null) { HideAim(); return; }
 
@@ -124,6 +149,19 @@ namespace Emberveil
                     _towers[n++].Set(UnitView.Flat(u.Position), 0f, Vector2.one * reach,
                         (aimed ? Palette.Danger : Palette.Dusk).WithAlpha(aimed ? 0.75f + 0.25f * Mathf.Sin(Time.time * 14f) : 0.35f), aimed ? 0.14f : 0.05f, 1f, 0.04f);
                 }
+            }
+
+            int s = 0;
+            foreach (var spot in runner.Spots)
+            {
+                if (spot.Kind != SpotKind.Stone) continue;
+                Spot stone = runner.Sim.Spots[spot.Index];
+                // The circle to stand in, filling up while someone turns the stone.
+                if (player != null && stone.Claim <= 0f && (!player.Alive || Vec2.Distance(player.Position, stone.Position) > 11f)) continue;
+                if (s == _stones.Count) _stones.Add(Create("Circle"));
+                bool turning = stone.Claim > 0f, sealed_ = runner.Sim.Time < stone.SealedUntil;
+                Color color = turning ? Palette.Team(stone.Claimer) : stone.Owner < 0 ? Palette.Text : Palette.Team(stone.Owner);
+                _stones[s++].Set(UnitView.Flat(stone.Position), 0f, Vector2.one * MatchSim.StoneReach, color.WithAlpha(turning ? 0.85f : sealed_ ? 0.18f : 0.45f), turning ? 0.3f : 0.06f, turning ? stone.Claim : 1f, 0.05f);
             }
 
             int z = 0;

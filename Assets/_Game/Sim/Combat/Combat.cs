@@ -118,6 +118,7 @@ namespace Emberveil.Sim
         {
             Emit(SimEventType.AttackHit, u.Id, target.Id, target.Position, damage, flag: crit);
             float dealt = DealDamage(u, target, damage, DamageType.Physical, true, crit, false);
+            Scorch(u, target);
             if (u.LifeSteal > 0f && dealt > 0f && u.Alive) Heal(u, dealt * u.LifeSteal * (target.IsStructure ? 0f : 1f));
         }
 

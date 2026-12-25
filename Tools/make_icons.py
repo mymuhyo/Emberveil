@@ -112,6 +112,10 @@ SYMBOLS = {
   "clock": path("M50 8 A42 42 0 1 0 50.1 8 Z M50 20 A30 30 0 1 1 49.9 20 Z", fill_rule="evenodd") + rect(46, 28, 8, 26, 4) + group(rect(46, 48, 8, 22, 4), "rotate(-60 50 52)"),
   "bridge": path("M6 70 L6 56 C30 34 70 34 94 56 L94 70 L80 70 L80 62 C62 50 38 50 20 62 L20 70 Z") + line("M30 60 L30 34 M50 52 L50 26 M70 60 L70 34", 6),
   "swords": group(SWORD, "rotate(45 50 50)") + group(SWORD, "rotate(-45 50 50)"),
+  "blessing": group(FLAME, "translate(8 14) scale(0.84)") + line("M30 40 C16 34 10 22 12 8 M14 26 L4 20 M70 40 C84 34 90 22 88 8 M86 26 L96 20", 6),
+  "fury": group(SWORD, "rotate(45 50 50)") + line("M12 40 L30 22 M8 58 L18 48 M46 14 L54 8", 6),
+  "swift": line("M12 32 L58 32 C76 32 76 10 60 12 M8 52 L76 52 C94 52 94 76 76 74 M20 72 L50 72 C64 72 64 92 50 90", 8),
+  "ward": SHIELD,
 }
 
 def svg(body, colors=None, shape="none"):

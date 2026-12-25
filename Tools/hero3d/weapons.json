@@ -1,0 +1,11 @@
+{
+ "bellmace": {"height": 1.75, "grip": 0.2},
+ "bellshield": {"height": 1.4, "grip": 0.52, "kind": "shield"},
+ "dagger": {"height": 1.3, "grip": 0.13, "thick": 1.1},
+ "staff": {"height": 2.6, "grip": 0.42},
+ "bow": {"height": 2.3, "grip": 0.5, "kind": "bow", "string": [-0.248, 0.37, 2.05, [0.085, 1.41, 0.03]]},
+ "axe": {"height": 2.2, "grip": 0.28},
+ "minionblade": {"height": 1.5, "grip": 0.14},
+ "minionstaff": {"height": 2.3, "grip": 0.4},
+ "oak": {"height": 6.2, "grip": 0.0}
+}

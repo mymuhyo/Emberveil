@@ -1,0 +1,88 @@
+diff -ru '--exclude=*.meta' '--exclude=Map2.cs' '--exclude=Vision2.cs' '--exclude=MapLayout.cs' '--exclude=Vision.cs' /home/muhyo/Projects/mlbb_clone/Emberveil/Assets/_Game/Sim/Bots/Bots.cs sim2/Bots/Bots.cs
+--- /home/muhyo/Projects/mlbb_clone/Emberveil/Assets/_Game/Sim/Bots/Bots.cs	2026-12-24 01:26:53.579463509 +0800
++++ sim2/Bots/Bots.cs	2026-12-24 16:13:51.196531607 +0800
+@@ -18,8 +18,9 @@
+         }
+ 
+         /// <summary>What a team is grouping for once the laning phase ends.</summary>
+-        sealed class TeamPlan { public int PushLane = MapLayout.Middle; public bool TakeBoss; public float NextReview; }
++        sealed class TeamPlan { public int PushLane = MapLayout.Middle; public bool TakeBoss, TakeShrine; public float NextReview; }
+ 
++        static readonly bool Brain = Environment.GetEnvironmentVariable("BRAIN") == "1";
+         const float LaningEndsAt = 270f;
+         readonly List<Bot> _bots = new List<Bot>();
+         readonly TeamPlan[] _plans = { new TeamPlan(), new TeamPlan() };
+@@ -63,7 +64,9 @@
+             int allies = 0, enemies = 0;
+             foreach (var hero in Heroes) if (hero.Alive && hero.HpFraction > 0.45f) { if (hero.Team == team) allies++; else enemies++; }
+ 
+-            plan.TakeBoss = Time > 210f && _campRespawnAt[4] == float.MaxValue && allies >= 3 && allies >= enemies;
++            plan.TakeBoss = Time > 210f && _campRespawnAt[NC] == float.MaxValue && allies >= 3 && allies >= enemies;
++
++            plan.TakeShrine = Brain && Time > 125f && !plan.TakeBoss && _campRespawnAt[NC + 1] == float.MaxValue && allies >= 2;
+ 
+             // Push where the enemy has the fewest structures left, then where our minions are furthest ahead.
+             float best = float.MinValue;
+@@ -220,6 +223,9 @@
+             TeamPlan plan = _plans[u.Team];
+             if (plan.TakeBoss && Vec2.Distance(u.Position, MapLayout.BossPosition) < 60f) { Hunt(bot, MapLayout.BossPosition); return; }
+ 
++            int job = u.HeroSlot % 5;
++            if (plan.TakeShrine && (bot.Lane < 0 || bot.Lane == MapLayout.South || bot.Lane == MapLayout.Middle) && Vec2.Distance(u.Position, MapLayout.ShrinePosition) < 55f) { Hunt(bot, MapLayout.ShrinePosition); return; }
++
+             bool grouped = Time > LaningEndsAt;
+             if (bot.Lane < 0 && !grouped && HuntNearestCamp(bot)) return;
+             int lane = grouped ? (u.HeroSlot % 5 == 1 && Time < 480f ? MapLayout.South : plan.PushLane) : bot.Lane >= 0 ? bot.Lane : plan.PushLane;
+@@ -247,7 +253,7 @@
+             Unit u = bot.Hero;
+             int best = -1;
+             float bestDistance = float.MaxValue;
+-            for (int i = 0; i < 4; i++)
++            for (int i = 0; i < NC; i++)
+             {
+                 if (CampRespawnIn(i) > 4f || Progress(MapLayout.Camps[i], u.Team) > 0.5f) continue;
+                 float distance = Vec2.Distance(u.Position, MapLayout.Camps[i]);
+diff -ru '--exclude=*.meta' '--exclude=Map2.cs' '--exclude=Vision2.cs' '--exclude=MapLayout.cs' '--exclude=Vision.cs' /home/muhyo/Projects/mlbb_clone/Emberveil/Assets/_Game/Sim/MatchSim.cs sim2/MatchSim.cs
+--- /home/muhyo/Projects/mlbb_clone/Emberveil/Assets/_Game/Sim/MatchSim.cs	2026-12-24 12:30:54.999700793 +0800
++++ sim2/MatchSim.cs	2026-12-24 16:13:25.695850099 +0800
+@@ -23,6 +23,7 @@
+         public const float FirstShiftAt = 120f, ShiftInterval = 90f, ShiftWarning = 10f;
+         public const float FountainRadius = 9f, WardTime = 50f;
+ 
++        static readonly int NC = MapLayout.Camps.Length;
+         public readonly NavGrid Nav = new NavGrid();
+         public readonly List<Unit> Units = new List<Unit>();
+         public readonly List<Unit> Heroes = new List<Unit>();
+@@ -39,7 +40,7 @@
+ 
+         readonly Dictionary<int, Unit> _byId = new Dictionary<int, Unit>();
+         readonly SimRandom _random;
+-        readonly float[] _campRespawnAt = new float[6];
++        readonly float[] _campRespawnAt = new float[MapLayout.Camps.Length + 2];
+         readonly float[] _mightUntil = new float[2];
+         readonly float[] _wardUntil = new float[2];
+         int _nextId = 1, _tick, _wave;
+@@ -62,9 +63,9 @@
+                 for (int i = 0; i < config.Teams[team].Length; i++) AddHero(team, config.Teams[team][i]);
+             foreach (var hero in Heroes) hero.DamagedByHeroAt = NewTimes(Heroes.Count);
+ 
+-            for (int i = 0; i < 4; i++) _campRespawnAt[i] = 25f;
+-            _campRespawnAt[4] = 180f;
+-            _campRespawnAt[5] = 120f;
++            for (int i = 0; i < NC; i++) _campRespawnAt[i] = 25f;
++            _campRespawnAt[NC] = 180f;
++            _campRespawnAt[NC + 1] = 120f;
+             SetUpBots();
+             UpdateVision();
+         }
+@@ -220,8 +221,8 @@
+             {
+                 if (Time < _campRespawnAt[i]) continue;
+                 _campRespawnAt[i] = float.MaxValue;
+-                UnitKind kind = i < 4 ? UnitKind.Camp : i == 4 ? UnitKind.Boss : UnitKind.Shrine;
+-                Vec2 home = i < 4 ? MapLayout.Camps[i] : i == 4 ? MapLayout.BossPosition : MapLayout.ShrinePosition;
++                UnitKind kind = i < NC ? UnitKind.Camp : i == NC ? UnitKind.Boss : UnitKind.Shrine;
++                Vec2 home = i < NC ? MapLayout.Camps[i] : i == NC ? MapLayout.BossPosition : MapLayout.ShrinePosition;
+                 float growth = 1f + 0.08f * Time / 60f;
+                 Stats stats = kind == UnitKind.Camp
+                     ? new Stats { Health = 900 * growth, Attack = 42 * growth, Armor = 14, Resist = 10, AttackSpeed = 0.7f, MoveSpeed = 4.4f }

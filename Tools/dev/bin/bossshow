@@ -1,0 +1,22 @@
+#!/bin/bash
+# bossshow : pictures of the boss's whole show in a running match: countdown, climbing out, landing, asleep, awake
+S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin
+ev() { $B/uc script eval "var g=UnityEngine.Object.FindAnyObjectByType<Emberveil.Game>(); var r=g.Runner; var p=r.Player; $1 return r.Sim.Time.ToString(\"0.00\")+\" boss \"+(r.Boss==null?\"none\":(r.Boss.Asleep?\"asleep \":\"up \")+r.Boss.Shown+\" \"+r.Boss.Unit.HpFraction.ToString(\"0.00\"));" --timeout 60 --result-only; }
+$B/uc editor.playmode start --result-only >/dev/null 2>&1; sleep 5
+$B/uc script eval 'UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920,864,"phone"); return 1;' --result-only >/dev/null
+sed "s/HERO/${HERO:-3}/" $S/setup.cs > $S/_a.cs; $B/uc script eval --file $S/_a.cs --result-only >/dev/null; sleep 2
+# The other heroes wait at home, so nothing covers the boss.
+home="foreach (var u in r.Sim.Units) if (u.Kind==Emberveil.Sim.UnitKind.Hero && u!=p) u.Position=new Emberveil.Sim.Vec2(u.Team==0?-58f:58f,0f);"
+hit="r.Boss.Unit.Hp-=60f; r.Boss.Unit.LastDamagedAt=r.Sim.Time; r.Boss.Unit.LastAttackerId=p.Id;" # what a real hit leaves behind
+at="$home p.Position=new Emberveil.Sim.Vec2(-5.0f,21.6f); p.Hp=p.Stats.Health;"
+ev "r.FastForward(${NIGHT:-0}f+176.2f-r.Sim.Time); $at UnityEngine.Time.timeScale=0.6f;"; ev "$at"; $B/shot b_count; sleep 1
+until ev "$at UnityEngine.Time.timeScale=r.Sim.Time>179.2f?0.12f:0.6f;" | tee /dev/stderr | grep -q '"1[78]9\|"18'; do :; done
+until ev "$at" | grep -q "boss up"; do :; done
+for i in 1 2 3 4 5 6 7 8 9; do $B/shot b_rise$i; done; ev "$at"
+ev "$at UnityEngine.Time.timeScale=3f;"; sleep 1; ev "$at"; sleep 1; ev "$at UnityEngine.Time.timeScale=1f;"; sleep 1.5; ev "$at"; $B/shot b_sleep
+ev "$at p.Position=new Emberveil.Sim.Vec2(-3.4f,22.2f); $hit UnityEngine.Time.timeScale=0.3f;"; $B/shot b_wake1; $B/shot b_wake2; for i in 3 4 5 6; do sleep 0.7; ev "$at p.Position=new Emberveil.Sim.Vec2(-3.4f,22.2f); $hit"; $B/shot b_wake$i; done
+# After the fight it must fall asleep again, and by day it sleeps too.
+ev "$at UnityEngine.Time.timeScale=3f;"; for i in 1 2 3; do sleep 0.8; ev "$at"; done
+ev "for (int k=0;k<60 && r.Sim.Nav.Phase!=0;k++) { r.FastForward(1.5f); $at } $home p.Position=new Emberveil.Sim.Vec2(0f,19.4f); UnityEngine.Time.timeScale=2f;"; sleep 3; ev "$home p.Position=new Emberveil.Sim.Vec2(0f,19.4f); UnityEngine.Time.timeScale=1f;"; sleep 1.2; ev "$home"; $B/shot b_day
+$B/uc script eval 'UnityEngine.Time.timeScale=1f; return 1;' --result-only >/dev/null
+$B/uc editor.playmode stop --result-only >/dev/null

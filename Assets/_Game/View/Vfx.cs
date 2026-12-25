@@ -258,6 +258,6 @@ namespace Emberveil
             }
         }
 
-        static Vector3 Ground(Vector3 p, float y) => new Vector3(p.x, y, p.z);
+        static Vector3 Ground(Vector3 p, float above) => new Vector3(p.x, GroundHeight.At(p.x, p.z) + above, p.z);
     }
 }

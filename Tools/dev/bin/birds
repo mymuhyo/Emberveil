@@ -1,0 +1,8 @@
+#!/bin/bash
+# birds : a flock at rest, taking off and flying away → shots/birds_*.png
+S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin
+WAIT=3.5 $B/tour birds 45 -9.6,-8.6,rest
+$B/uc script eval --file $S/amb.cs --timeout 60 --result-only | tr "|" "\n"
+$B/uc script eval 'UnityEngine.Time.timeScale=0.3f; Emberveil.Birds.Startle(new UnityEngine.Vector3(-15f,0f,-11f),6f); return 1;' --result-only >/dev/null
+for i in 1 2 3 4 5 6; do $B/shot birds_$i; sleep 0.5; done
+$B/uc editor.playmode stop --result-only >/dev/null 2>&1

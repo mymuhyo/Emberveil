@@ -38,7 +38,7 @@ Material:
     - _Wind: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _Emission: {r: 0.23941177, g: 0.46156865, b: 0.55, a: 0.55}
+    - _Emission: {r: 0.37, g: 0.71333337, b: 0.85, a: 0.85}
     - _Flash: {r: 1, g: 1, b: 1, a: 0}
     - _TeamColor: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []

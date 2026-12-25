@@ -34,7 +34,7 @@ namespace Emberveil
             _asset.renderScale = tier == 0 ? 0.65f : tier == 1 ? 0.85f : 1f;
             _asset.msaaSampleCount = tier == 0 ? 1 : tier == 1 ? 2 : 4;
             _asset.shadowDistance = 62f;
-            _asset.mainLightShadowmapResolution = tier >= 2 ? 2048 : 1024;
+            _asset.mainLightShadowmapResolution = tier == 3 ? 4096 : tier == 2 ? 2048 : 1024;
             _asset.supportsHDR = tier > 0;
             RealShadows = tier > 0;
             RealMinionShadows = tier > 1;
@@ -43,6 +43,7 @@ namespace Emberveil
             Toggle("_EV_RICH", tier == 2);
             Toggle("_EV_ULTRA", Ultra);
 
+            foreach (var detail in Object.FindObjectsByType<UltraDetail>()) detail.Show(Ultra);
             foreach (var light in Object.FindObjectsByType<Light>())
                 light.shadows = tier == 0 ? LightShadows.None : tier == 1 ? LightShadows.Hard : LightShadows.Soft;
             var camera = Camera.main;

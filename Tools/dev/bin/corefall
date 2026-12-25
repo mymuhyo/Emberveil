@@ -1,0 +1,7 @@
+#!/bin/bash
+# corefall : a guardian and then a Core crack and fall in a match → shots/core_*.png
+S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin
+go() { sed "s/WHAT/$1/g;s/SPEED/$2/;s/KILL/$3/" $S/core.cs > $S/_a.cs; $B/uc script eval --file $S/_a.cs --timeout 60 --result-only; }
+$B/tour core 40 -52,-7,start
+for k in Guardian Core; do go $k 1 false; sleep 1.8; $B/shot core_${k}_hurt; go $k 0.3 true; for i in 1 2 3 4 5; do $B/shot core_${k}_$i; sleep 0.4; done; done
+$B/uc editor.playmode stop --result-only >/dev/null 2>&1

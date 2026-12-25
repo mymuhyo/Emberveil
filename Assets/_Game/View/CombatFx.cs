@@ -17,7 +17,7 @@ namespace Emberveil
             public Material Body, TrailMaterial;
             public Vector3 From, To;
             public Color Color;
-            public float Height, Sparkle, Light;
+            public float Height, Floor, Sparkle, Light;
             public bool Alive;
         }
 
@@ -95,7 +95,9 @@ namespace Emberveil
             {
                 if (!_shots.TryGetValue(p.Id, out var shot)) _shots[p.Id] = shot = Launch(p);
                 shot.Alive = true;
-                Vector3 goal = UnitView.Flat(p.Position) + Vector3.up * shot.Height;
+                // Shots glide over rises and dips instead of copying every step of the ground.
+                shot.Floor = Mathf.Lerp(shot.Floor, GroundHeight.At(p.Position.X, p.Position.Y), Time.deltaTime * 7f);
+                Vector3 goal = UnitView.Flat(p.Position) + Vector3.up * (shot.Floor + shot.Height);
                 Unit target = p.TargetId >= 0 ? Runner.Sim.Find(p.TargetId) : null;
                 if (target != null) shot.Height = Mathf.Lerp(shot.Height, 1.2f, Time.deltaTime * 6f);
                 shot.Transform.position = Vector3.MoveTowards(shot.Transform.position, goal, p.Speed * 1.6f * Time.deltaTime + 0.01f);
@@ -145,7 +147,8 @@ namespace Emberveil
             shot.Trail.endWidth = 0f;
             shot.Trail.time = time;
             shot.TrailMaterial.SetColor(ColorId, color * 1.4f);
-            Vector3 from = source != null ? UnitView.Flat(source.Position) : UnitView.Flat(p.Position);
+            Vector3 from = GroundHeight.Place(source != null ? source.Position : p.Position);
+            shot.Floor = from.y;
             shot.Transform.position = from + Vector3.up * shot.Height + UnitView.Flat(p.Direction) * 0.6f;
             shot.Transform.gameObject.SetActive(true);
             shot.Trail.Clear();
@@ -177,11 +180,14 @@ namespace Emberveil
         {
             _ambient += Time.deltaTime;
             bool tick = _ambient >= 0.07f;
-            if (tick) _ambient = 0f;
+            if (tick) { _ambient = 0f; UpdateSpots(); }
+            UpdateMaw(tick);
             foreach (var view in Runner.Views)
             {
                 Unit u = view.Unit;
-                if (!u.IsHero && u.Buffs.Count == 0) continue;
+                if (u.IsStructure) { UpdateBuilding(view, tick); continue; }
+                bool elder = u.Kind == UnitKind.Camp && u.Camp == CampKind.Elder;
+                if (!u.IsHero && !elder && u.Buffs.Count == 0) continue;
                 bool on = view.Shown && u.Alive;
                 if (u.IsHero) UpdateBubble(view, on && u.Has(BuffKind.Shield));
                 if (!on || !tick) continue;
@@ -193,9 +199,87 @@ namespace Emberveil
                 if (u.Has(BuffKind.LifeSteal)) _fx.Dot(at + Around(0.6f, 0.4f), Vector3.up * 2.6f, 0.36f, Palette.Danger, 0.45f);
                 else if (u.Has(BuffKind.Speed)) _fx.Dot(at + Around(0.4f, 0.3f), -UnitView.Flat(u.Facing) * 2f, 0.26f, Palette.Gale, 0.35f);
                 if (u.Has(BuffKind.AttackSpeed)) _fx.Dot(at + Around(0.6f, 1.4f), Vector3.up * 0.6f, 0.22f, Palette.Gale, 0.4f);
+                if (elder || u.Has(BuffKind.Blessing))
+                {
+                    float turn = Time.time * 3.2f + u.Id;
+                    _fx.Dot(at + new Vector3(Mathf.Cos(turn), 0.25f, Mathf.Sin(turn)) * (elder ? 1.5f : 0.95f), Vector3.up * 1.1f, elder ? 0.42f : 0.34f, Palette.Cinder, 0.7f);
+                    _fx.Dot(at + Around(elder ? 1.2f : 0.5f, elder ? 2.8f : 1.6f), Vector3.up * 1.4f, 0.2f, Palette.Ember, 0.6f);
+                }
                 if (u.Has(BuffKind.Might)) _fx.Dot(at + Around(0.7f, 0.2f), Vector3.up * 2.4f, 0.34f, Palette.Gold, 0.6f);
                 if (u.RecallLeft > 0f) { _fx.Column(at, 0.9f, 1.8f, 2, Palette.Team(u.Team)); if (UnityEngine.Random.value < 0.12f) _fx.Ring(at, 1.5f, Palette.Team(u.Team), 0.7f); }
                 if (u.DashTime > 0f) _fx.Dot(at + Vector3.up, Vector3.zero, 1.1f, HeroColor(u), 0.3f);
+            }
+        }
+
+        /// <summary>Light flows into the crystal before a shot. When the first cracks open, stones and dust break off.</summary>
+        void UpdateBuilding(UnitView view, bool tick)
+        {
+            Color color = Palette.Team(view.Unit.Team);
+            if (tick && view.Unit.Alive && view.Charge > 0.25f)
+            {
+                Vector3 from = UnityEngine.Random.onUnitSphere * 1.9f;
+                from.y = Mathf.Abs(from.y) * 0.8f;
+                _fx.Dot(view.CrystalAt + from, from * -2.6f, 0.16f + 0.14f * view.Charge, color, 0.36f);
+            }
+            if (view.TakeCue() != UnitView.Cue.Cracked) return;
+            Vector3 top = view.Position + Vector3.up * (view.Look.BarHeight * 0.55f);
+            _fx.Shards(top, 14, 4.2f, 0.5f, Palette.Stone, 1.1f);
+            _fx.Sparks(top, 10, 6f, color);
+            _fx.Dust(top, 8, 1.1f, 1.3f, 0.45f);
+            After(0.55f, () => _fx.Dust(view.Position, 10, 2f, 1.3f, 0.45f));
+            Rig.ShakeAt(view.Position, 0.35f);
+            Sfx.At("crack", view.Position, 1f);
+        }
+
+        /// <summary>Full springs and waiting runes send up a few lights, so they can be found from afar.</summary>
+        void UpdateSpots()
+        {
+            foreach (var spot in Runner.Spots)
+            {
+                if (!spot.Ready || spot.Kind == SpotKind.Stone || UnityEngine.Random.value > 0.35f) continue;
+                _fx.Dot(spot.transform.position + Around(spot.Kind == SpotKind.Rune ? 0.8f : 1.1f, 0.6f), Vector3.up * 1.1f, 0.2f, spot.Color, 1.1f);
+            }
+        }
+
+        bool _rumbled;
+
+        /// <summary>Sparks rise from the chasm, the ground shakes before the boss climbs out, and it lands and wakes with force.</summary>
+        void UpdateMaw(bool tick)
+        {
+            if (Runner.Maw == null) return;
+            Vector3 heart = GroundHeight.Place(MapLayout.BossPosition);
+            float stir = Runner.Maw.Stirring;
+            if (stir > 0.45f && !_rumbled) { _rumbled = true; Sfx.At("maw_rumble", heart, 1f); }
+            if (stir <= 0f) _rumbled = false;
+            if (tick && (heart - Rig.Focus).sqrMagnitude < 900f)
+            {
+                for (int i = stir > 0.3f ? 3 : UnityEngine.Random.value < 0.4f ? 1 : 0; i > 0; i--)
+                {
+                    float a = UnityEngine.Random.value * Mathf.PI * 2f, r = UnityEngine.Random.Range(7.4f, 9.6f);
+                    _fx.Dot(heart + new Vector3(Mathf.Cos(a) * r, -3.5f, Mathf.Sin(a) * r), Vector3.up * UnityEngine.Random.Range(1.2f, 2.2f + 3f * stir), UnityEngine.Random.Range(0.12f, 0.26f), stir > 0.3f ? Palette.Shadow : Color.Lerp(Palette.Shadow, Palette.Frost, UnityEngine.Random.value), 2.2f);
+                }
+                if (stir > 0.45f) Rig.ShakeAt(heart, 0.07f + 0.08f * stir);
+            }
+            UnitView boss = Runner.Boss;
+            if (boss == null) return;
+            switch (boss.TakeCue())
+            {
+                case UnitView.Cue.Landed when boss.Shown || Runner.ViewerTeam < 0:
+                    _fx.Scorch(heart, 4.6f, Palette.Shadow, 5f);
+                    _fx.Ring(heart, 6.2f, Palette.Shadow, 0.7f);
+                    _fx.Ring(heart, 3.4f, Palette.Frost, 0.5f);
+                    _fx.Shards(heart + Vector3.up * 0.6f, 24, 6.5f, 0.55f, Palette.Stone, 1.2f);
+                    _fx.Dust(heart, 22, 3.4f, 2.0f, 0.55f);
+                    Rig.ShakeAt(heart, 0.9f);
+                    Sfx.At("boss_land", heart, 1f);
+                    break;
+                case UnitView.Cue.Woke when boss.Shown:
+                    _fx.Ring(boss.Position, 4.4f, Palette.Danger, 0.6f);
+                    _fx.Star(boss.Chest, 5f, Palette.Danger, 0.3f);
+                    _fx.Dust(boss.Position, 12, 2.4f, 1.4f, 0.5f);
+                    Rig.ShakeAt(heart, 0.5f);
+                    Sfx.At("boss_roar", boss.Position, 1f);
+                    break;
             }
         }
 
@@ -237,16 +321,28 @@ namespace Emberveil
         {
             Unit source = e.Source >= 0 ? Runner.Sim.Find(e.Source) : null;
             UnitView from = Runner.ViewOf(e.Source), to = Runner.ViewOf(e.Target);
-            Vector3 at = UnitView.Flat(e.Position);
+            Vector3 at = GroundHeight.Place(e.Position);
             switch (e.Type)
             {
                 case SimEventType.Attack:
+                    if (Seen(from) && source != null && (source.IsHero || source.IsMonster)) Birds.Startle(from.Position, 8f);
                     if (Seen(from) && source != null && !source.Ranged && (source.IsHero || source.IsMonster))
                     {
                         Color slash = source.IsHero ? HeroColor(source) : Palette.Neutral;
                         UnitView swinger = from;
                         float tilt = (source.AttackCount & 1) == 0 ? 18f : -160f, reach = (source.Hero?.Id == "brakka" ? 2.3f : 1.95f) * swinger.Look.Scale;
                         After(e.Value * 0.18f, () => { if (Seen(swinger)) _fx.Slash(swinger.Chest, swinger.transform.forward, reach, slash, tilt); });
+                        if (source.Kind == UnitKind.Boss)
+                            After(e.Value * 0.28f, () =>
+                            {
+                                if (!Seen(swinger)) return;
+                                Vector3 blow = swinger.Position + swinger.transform.forward * 2.8f;
+                                _fx.Dust(blow, 7, 1.3f, 1.2f, 0.5f);
+                                _fx.Shards(blow, 6, 4f, 0.35f, Palette.Stone, 0.7f);
+                                _fx.Ring(blow, 2.2f, Palette.Shadow, 0.4f);
+                                Rig.ShakeAt(blow, 0.28f);
+                                Sfx.At("boss_blow", blow, 0.8f);
+                            });
                     }
                     break;
                 case SimEventType.AttackHit:
@@ -266,7 +362,7 @@ namespace Emberveil
                     if (Mine(e.Source) || Mine(e.Target)) Rig.Shake(0.2f);
                     Sfx.At("hit_magic", to.Position, 0.7f);
                     break;
-                case SimEventType.Cast: if (Seen(from)) Cast(source, from, e); break;
+                case SimEventType.Cast: if (Seen(from)) { Cast(source, from, e); Birds.Startle(from.Position, 12f); } break;
                 case SimEventType.DashEnd:
                     if (!Seen(from)) break;
                     if (source.Hero.Id == "brakka") Slam(at, e.Value, Palette.Cinder, 0.4f);
@@ -304,14 +400,46 @@ namespace Emberveil
                     _fx.Shards(at + Vector3.up * 2f, 26, 6f, 0.75f, Palette.Stone, 1.3f);
                     _fx.Star(at + Vector3.up * 3f, 9f, Palette.Team(e.Index), 0.4f);
                     _fx.Ring(at, 7f, Palette.Team(e.Index), 0.8f);
+                    _fx.Burst(at + Vector3.up * 4f, 22, 5f, 0.45f, Palette.Team(e.Index), 0.9f, 0.3f);
                     _fx.Dust(at, 18, 2.2f, 2.2f, 0.6f);
+                    // The stones land in three waves.
+                    for (int wave = 0; wave < 3; wave++) After(0.45f + wave * 0.28f, () => { _fx.Dust(at, 9, 3.2f, 1.7f, 0.5f); Rig.ShakeAt(at, 0.3f); });
                     Rig.ShakeAt(at, 0.9f);
                     Sfx.At("collapse", at, 1f);
+                    Birds.Startle(at, 24f);
                     break;
                 case SimEventType.ObjectiveTaken:
                     foreach (var view in Runner.Views) if (view.Unit.IsHero && view.Unit.Team == e.Index && Seen(view)) _fx.Column(view.Position, 0.9f, 3f, 18, Palette.Gold, 1f);
                     break;
                 case SimEventType.BridgeShift: Rig.Shake(0.35f); break;
+                case SimEventType.StoneTurned:
+                    Color light = Palette.Team((int)e.Value);
+                    _fx.Column(at, 0.7f, 4f, 22, light, 1f);
+                    _fx.Ring(at, MatchSim.StoneReach + 1.2f, light, 0.8f);
+                    _fx.Star(at + Vector3.up * 1.5f, 3.4f, light, 0.35f);
+                    Sfx.At("stone", at, 0.9f);
+                    break;
+                case SimEventType.RuneRise:
+                    _fx.Ring(at, 2.6f, Palette.Frost, 1f);
+                    _fx.Column(at, 0.9f, 3.4f, 16, Palette.Frost, 1f);
+                    Sfx.At("rune_rise", at, 0.7f);
+                    break;
+                case SimEventType.SpotUsed:
+                    // Someone the player cannot see gives nothing away.
+                    if (!Mine(e.Source) && Runner.ViewerTeam >= 0 && !Runner.Sim.Watches(Runner.ViewerTeam, e.Position)) break;
+                    bool rune = Runner.Sim.Spots[e.Index].Kind == SpotKind.Rune;
+                    Color taken = rune ? SpotView.ColorOf((RuneKind)(int)e.Value) : Palette.Heal;
+                    _fx.Ring(at, rune ? 2.8f : 2f, taken, 0.6f);
+                    _fx.Column(at, 0.8f, 3f, rune ? 26 : 18, taken, 0.9f);
+                    if (rune) _fx.Star(at + Vector3.up * 1.3f, 4f, taken, 0.35f); else _fx.Burst(at + Vector3.up * 0.4f, 14, 2.6f, 0.34f, taken, 0.8f, 1.2f);
+                    Sfx.At(rune ? "rune" : "spring", at, 0.9f);
+                    break;
+                case SimEventType.Blessed:
+                    if (!Seen(from) && !Mine(e.Source)) break;
+                    _fx.Column(at, 0.9f, 3.6f, 24, Palette.Cinder, 1.1f);
+                    _fx.Ring(at, 2.6f, Palette.Ember, 0.7f);
+                    if (Mine(e.Source)) Sfx.Ui("blessing"); else Sfx.At("blessing", at, 0.5f);
+                    break;
                 case SimEventType.Gold: if (Mine(e.Source)) Sfx.Ui("coin", 0.5f); break;
             }
         }
@@ -324,6 +452,17 @@ namespace Emberveil
             _fx.Burst(victim.Chest, big ? 16 : 6, big ? 3.5f : 2f, big ? 0.5f : 0.32f, color, big ? 0.9f : 0.55f, 0.8f);
             _fx.Dust(at, big ? 7 : 3, 0.8f);
             if (big) { _fx.Ring(at, 2.6f, color, 0.5f); Rig.ShakeAt(at, Mine(e.Source) || Mine(e.Target) ? 0.55f : 0.25f); }
+            if (victim.Unit.Kind == UnitKind.Boss)
+            {
+                _fx.Shards(victim.Chest, 40, 8f, 0.8f, Palette.Stone, 1.4f);
+                _fx.Column(at, 2.2f, 8f, 46, Palette.Shadow, 1.4f);
+                _fx.Star(victim.Chest, 11f, Palette.Frost, 0.5f);
+                _fx.Ring(at, 7f, Palette.Frost, 0.9f);
+                _fx.Dust(at, 20, 3f, 2f, 0.5f);
+                Rig.ShakeAt(at, 1f);
+                Sfx.At("collapse", at, 1f);
+                return;
+            }
             Sfx.At(victim.Unit.IsHero ? "hero_down" : "minion_down", at, big ? 0.9f : 0.25f);
         }
 
@@ -436,7 +575,7 @@ namespace Emberveil
             for (int i = 0; i < 4; i++)
             {
                 Vector2 p = UnityEngine.Random.insideUnitCircle * radius * 0.8f;
-                Vector3 land = at + new Vector3(p.x, 0f, p.y);
+                Vector3 land = new Vector3(at.x + p.x, GroundHeight.At(at.x + p.x, at.z + p.y), at.z + p.y);
                 float fall = 0.10f + i * 0.045f;
                 _fx.Meteor(land, 0.75f, Palette.Ember, fall);
                 After(fall, () =>

@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: camp
-  m_Shader: {fileID: 4800000, guid: 249fadc5d577b596e83597b8ab3a643e, type: 3}
+  m_Shader: {fileID: 4800000, guid: 0a35e31bab9c4f34792fb3825b587698, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -24,20 +24,36 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 644c0639cb859120e9c4394a4a69e35a, type: 3}
+        m_Texture: {fileID: 2800000, guid: 7c7f9889f9f5dcac88f56fbf01aa68c0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 2800000, guid: 9a6d842e205fc872aa80d83b47146f16, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 883566bdcded7fb75b4c4b2395e3b5b0, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _DetailStrength: 1
     - _Dissolve: 0
+    - _FootLight: 1.15
     - _Mark: 0
     - _Rim: 0.7
+    - _Shine: 1
+    - _Tall: 2.55
+    - _TopLight: 2.5
+    - _Veil: 0
     - _VertexTint: 0
+    - _Vivid: 1.35
     - _Wind: 0
     m_Colors:
-    - _BaseColor: {r: 0.62, g: 0.95, b: 0.7, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Emission: {r: 0, g: 0, b: 0, a: 0}
     - _Flash: {r: 1, g: 1, b: 1, a: 0}
+    - _GlowColor: {r: 3, g: 1.4, b: 0.25, a: 1}
     - _TeamColor: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

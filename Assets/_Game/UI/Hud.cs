@@ -26,7 +26,18 @@ namespace Emberveil
             public TMP_Text Timer;
         }
 
+        /// <summary>A power the player carries for a while, with the time it lasts.</summary>
+        sealed class Power
+        {
+            public RectTransform Root;
+            public Image Icon, Ring;
+            public TMP_Text Time;
+            public BuffKind Kind;
+            public float Full;
+        }
+
         MatchRunner _runner;
+        readonly Power[] _powers = new Power[4];
         GroundMarkers _markers;
         CameraRig _rig;
         RectTransform _root, _cancel;
@@ -38,6 +49,8 @@ namespace Emberveil
         Image _hpFill, _manaFill, _xpFill, _recallFill, _quickIcon, _hurt, _cancelImage;
         RectTransform _quickBuy, _recallBar, _defeat;
         TMP_Text _quickText;
+        /// <summary>The map keeps its own proportions, inside a frame of 6 on every side.</summary>
+        const float MapHeight = 240f, PanelWidth = MapHeight * Minimap.ShownWidth / Minimap.ShownHeight + 12f;
         Minimap _minimap;
         Vector3? _lookAt;
         int _queuedSlot = -1, _quickItem = -2, _shownGold = -1, _shownSecond = -1;
@@ -77,6 +90,7 @@ namespace Emberveil
             BuildScore();
             BuildCombat();
             BuildVitals();
+            BuildPowers();
             BuildRecallAndDefeat();
 
             Announcer = UiKit.Fill(_root, "Announcer").gameObject.AddComponent<Announcer>();
@@ -92,7 +106,7 @@ namespace Emberveil
 
         void BuildMinimap()
         {
-            _minimap = UiKit.Box(_root, "Minimap", UiKit.TopLeft, new Vector2(24, -20), new Vector2(412, 252)).gameObject.AddComponent<Minimap>();
+            _minimap = UiKit.Box(_root, "Minimap", UiKit.TopLeft, new Vector2(24, -20), new Vector2(PanelWidth, MapHeight + 12f)).gameObject.AddComponent<Minimap>();
             _minimap.Build(_runner);
             _minimap.LookAt = p => _lookAt = p;
             var pill = UiKit.Box(_root, "Bridge Timer", UiKit.TopLeft, new Vector2(24, -280), new Vector2(168, 50));
@@ -167,12 +181,12 @@ namespace Emberveil
 
             var recall = UiKit.Box(_root, "Recall", UiKit.Bottom, new Vector2(214, 22), Vector2.one * 92);
             UiKit.IconButton(recall, "ui_recall", Palette.PanelLight.WithAlpha(0.9f), Recall, 22);
-            var shop = UiKit.Box(_root, "Shop Button", UiKit.TopLeft, new Vector2(204, -280), new Vector2(232, 62));
+            var shop = UiKit.Box(_root, "Shop Button", UiKit.TopLeft, new Vector2(204, -280), new Vector2(PanelWidth - 180f, 62));
             UiKit.MakeButton(UiKit.Picture(shop, "shape_button", Palette.PanelLight, true), () => Shop.Toggle());
             UiKit.Picture(UiKit.Box(shop, "Icon", UiKit.Left, new Vector2(18, 3), Vector2.one * 38), "ui_shop", Palette.Text);
             _gold = UiKit.Label(UiKit.Fill(shop, "Gold", 60, 6, 18, 0), "0", 32, Palette.Gold);
 
-            _quickBuy = UiKit.Box(_root, "Quick Buy", UiKit.TopLeft, new Vector2(24, -356), new Vector2(412, 92));
+            _quickBuy = UiKit.Box(_root, "Quick Buy", UiKit.TopLeft, new Vector2(24, -356), new Vector2(PanelWidth, 92));
             UiKit.MakeButton(UiKit.Picture(_quickBuy, "shape_round", Palette.Panel.WithAlpha(0.94f), true), () => { if (_quickItem >= 0) Buy(_quickItem); });
             UiKit.Picture(UiKit.Fill(_quickBuy, "Outline"), "shape_outline", Palette.Gold.WithAlpha(0.8f));
             _quickIcon = UiKit.Picture(UiKit.Box(_quickBuy, "Icon", UiKit.Left, new Vector2(12, 0), Vector2.one * 68), null, Color.white);
@@ -202,6 +216,60 @@ namespace Emberveil
             _levelText = UiKit.Label(UiKit.Fill(badge, "Text"), "1", 36, Palette.Text);
             _hpFill = Bar(panel, 50, 38, Palette.Heal, out _hpText);
             _manaFill = Bar(panel, 14, 28, Palette.Mana, out _manaText);
+        }
+
+        /// <summary>A row to the left of the health bar.</summary>
+        void BuildPowers()
+        {
+            for (int i = 0; i < _powers.Length; i++)
+            {
+                var root = UiKit.Box(_root, "Power", UiKit.Bottom, new Vector2(-356 - i * 76, 30), Vector2.one * 68);
+                var power = _powers[i] = new Power { Root = root };
+                UiKit.Picture(root, "shape_circle", Palette.Ink.WithAlpha(0.85f));
+                power.Ring = UiKit.Picture(UiKit.Fill(root, "Ring"), "shape_ring", Palette.Text);
+                power.Ring.type = Image.Type.Filled;
+                power.Ring.fillMethod = Image.FillMethod.Radial360;
+                power.Ring.fillOrigin = (int)Image.Origin360.Top;
+                power.Icon = UiKit.Picture(UiKit.Fill(root, "Icon", 14, 14, 14, 14), null, Color.white);
+                power.Time = UiKit.Label(UiKit.Box(root, "Time", UiKit.Bottom, new Vector2(0, -16), new Vector2(68, 28)), "", 24, Palette.Text).Outlined();
+                root.gameObject.SetActive(false);
+            }
+        }
+
+        static bool PowerLook(Buff buff, out string icon, out Color color)
+        {
+            (icon, color) = buff.Kind switch
+            {
+                BuffKind.Blessing => ("ui_blessing", Palette.Cinder),
+                BuffKind.Might => ("ui_fury", Palette.Ember),
+                BuffKind.Speed when buff.Source == MatchSim.RuneSource => ("ui_swift", Palette.Gale),
+                BuffKind.Shield when buff.Source == MatchSim.RuneSource => ("ui_ward", Palette.Frost),
+                _ => (null, default),
+            };
+            return icon != null;
+        }
+
+        void RefreshPowers(MatchSim sim, Unit player)
+        {
+            int shown = 0;
+            if (player.Alive)
+                foreach (var buff in player.Buffs)
+                {
+                    if (shown == _powers.Length || buff.Until <= sim.Time || !PowerLook(buff, out string icon, out Color color)) continue;
+                    Power power = _powers[shown++];
+                    float left = buff.Until - sim.Time;
+                    if (!power.Root.gameObject.activeSelf || power.Kind != buff.Kind || left > power.Full)
+                    {
+                        (power.Kind, power.Full) = (buff.Kind, left);
+                        power.Icon.sprite = UiKit.Icon(icon);
+                        power.Icon.color = Color.Lerp(color, Color.white, 0.35f);
+                        power.Ring.color = color;
+                        power.Root.gameObject.SetActive(true);
+                    }
+                    power.Ring.fillAmount = left / power.Full;
+                    if (Time.frameCount % 6 == 0 || power.Time.text.Length == 0) power.Time.SetText("{0}", Mathf.CeilToInt(left));
+                }
+            for (int i = shown; i < _powers.Length; i++) if (_powers[i].Root.gameObject.activeSelf) _powers[i].Root.gameObject.SetActive(false);
         }
 
         static Image Bar(RectTransform panel, float y, float height, Color color, out TMP_Text text)
@@ -264,6 +332,7 @@ namespace Emberveil
             if (sim == null || _runner.Player == null) return;
             if (!_runner.Paused) SendInput(sim, _runner.Player);
             RefreshVitals(sim, _runner.Player);
+            RefreshPowers(sim, _runner.Player);
             RefreshSkills(sim, _runner.Player);
             RefreshScore(sim);
             RefreshBuying(sim, _runner.Player);
@@ -413,7 +482,7 @@ namespace Emberveil
             float lost = Mathf.Max(0f, _lastHp - player.Hp) / Mathf.Max(1f, player.Stats.Health);
             _lastHp = player.Hp;
             float floor = player.Alive && player.HpFraction < 0.3f ? 0.35f + 0.15f * Mathf.Sin(Time.time * 6f) : 0f;
-            float glow = Mathf.Max(Mathf.MoveTowards(_hurt.color.a, floor, Time.deltaTime * 1.5f), Mathf.Min(0.6f, _hurt.color.a + lost * 2f));
+            float glow = lost > 0f ? Mathf.Max(floor, Mathf.Min(0.6f, _hurt.color.a + lost * 2f)) : Mathf.MoveTowards(_hurt.color.a, floor, Time.deltaTime * 1.5f);
             _hurt.color = Palette.Danger.WithAlpha(glow);
 
             bool recalling = player.Alive && player.RecallLeft > 0f;

@@ -1,0 +1,2 @@
+#!/bin/bash
+/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/bin/uc capture game_view --width ${2:-1920} --height ${3:-864} --output-path /home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/shots/$1.png --result-only >/dev/null

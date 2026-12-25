@@ -31,15 +31,18 @@ Shader "Emberveil/HeroMark"
                 half _Dissolve, _DepthTest, _StencilTest, _CullSide, _From, _To, _Depth;
                 float _Width;
             CBUFFER_END
-            // The tangent holds a smoothed normal, so the outline stays closed at hard edges.
-            struct Attributes { float4 positionOS : POSITION; float4 smoothOS : TANGENT; };
+            // The tangent holds a smoothed normal, so the outline stays closed at hard edges. Detailed heroes need their tangents
+            // for surface detail, so they keep the smoothed normal in the second UV set, relative to normal and tangent.
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 smoothOS : TANGENT; float3 packed : TEXCOORD1; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
             Varyings Vert(Attributes v)
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
-                float2 side = mul((float3x3)UNITY_MATRIX_V, TransformObjectToWorldDir(v.smoothOS.xyz)).xy;
+                float3 smooth = v.smoothOS.xyz;
+                if (dot(v.packed, v.packed) > 0.01) smooth = v.packed.x * v.smoothOS.xyz + v.packed.y * cross(v.normalOS, v.smoothOS.xyz) * v.smoothOS.w + v.packed.z * v.normalOS;
+                float2 side = mul((float3x3)UNITY_MATRIX_V, TransformObjectToWorldDir(smooth)).xy;
                 #if UNITY_UV_STARTS_AT_TOP
                 side.y *= _ProjectionParams.x < 0 ? -1 : 1;
                 #endif

@@ -1,0 +1,10 @@
+#!/bin/bash
+# tour <name> <seconds to skip> <x,y,label>... : stands the player at places of a running match and takes pictures
+S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin; n=$1; skip=$2; shift 2
+ev() { $B/uc script eval "var g=UnityEngine.Object.FindAnyObjectByType<Emberveil.Game>(); $1 return 1;" --timeout 60 --result-only >/dev/null; }
+$B/uc editor.playmode start --result-only >/dev/null 2>&1; sleep 5
+$B/uc script eval 'UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920,864,"phone"); return 1;' --result-only >/dev/null
+sed "s/HERO/${HERO:-3}/" $S/setup.cs > $S/_a.cs; $B/uc script eval --file $S/_a.cs --result-only >/dev/null; sleep 2.2
+ev "g.Runner.FastForward(${skip}f);"
+for s in "$@"; do IFS=, read x y l <<< "$s"
+  ev "var p=g.Runner.Player; p.Position=new Emberveil.Sim.Vec2(${x}f,${y}f); p.Hp=p.Stats.Health; $DO"; sleep ${WAIT:-1.2}; $B/shot ${n}_$l; done

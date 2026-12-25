@@ -4,7 +4,7 @@ namespace Emberveil.Sim
 {
     public enum UnitKind { Hero, Minion, Tower, Guardian, Core, Camp, Shrine, Boss }
     public enum MinionType { Blade, Archer, Brute }
-    public enum BuffKind { Stun, Root, Slow, Speed, AttackSpeed, LifeSteal, Armor, Shield, Burn, Might }
+    public enum BuffKind { Stun, Root, Slow, Speed, AttackSpeed, LifeSteal, Armor, Shield, Burn, Might, Blessing }
 
     public struct Buff
     {
@@ -55,6 +55,7 @@ namespace Emberveil.Sim
         // Lane, camps and structures
         public int Lane = -1, Tier, Waypoint, CampIndex = -1, HeatStacks;
         public MinionType Minion;
+        public CampKind Camp;
         public Vec2 Home;
         public Vec2[] LanePath;
         public float LastDamagedAt = -100f, LastHitHeroAt = -100f;
@@ -153,6 +154,12 @@ namespace Emberveil.Sim
         Attack, AttackHit, Damage, Heal, Death, HeroKill, Cast, AbilityHit, ZoneCreated, ZoneHit, Resonance, DashEnd,
         LevelUp, Gold, Respawn, RecallStart, RecallCancel, RecallDone, Buy, StructureDown, ObjectiveTaken,
         BridgeWarning, BridgeShift, WaveSpawn, MatchEnd,
+        /// <summary>A team agreed on something: Index is the <see cref="CallKind"/>, Flag is true for Dusk, Value is the seconds until it opens.</summary>
+        TeamCall,
+        /// <summary>Index is the number of the spot. A stone has the new owner in Value, a used rune its <see cref="RuneKind"/>.</summary>
+        StoneTurned, SpotUsed, RuneRise,
+        /// <summary>A hero gained the elder's blessing for Value seconds.</summary>
+        Blessed,
     }
 
     public struct SimEvent
