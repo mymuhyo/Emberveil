@@ -65,7 +65,7 @@ namespace Emberveil.Sim
             {
                 Unit u = bot.Hero;
                 int interval = bot.Level == BotLevel.Easy ? 17 : bot.Level == BotLevel.Normal ? 7 : 4;
-                if ((_tick + u.HeroSlot) % interval == 0) Think(bot);
+                if ((_tick + u.HeroSlot) % interval == 0) { Think(bot); TakeShortcut(bot); }
                 if (!u.Alive) continue;
                 u.Input.Move = bot.StandStill || Vec2.Distance(u.Position, bot.Goal) < 0.7f ? Vec2.Zero : SteerTo(u, bot.Goal);
             }
@@ -217,15 +217,65 @@ namespace Emberveil.Sim
                 bot.StandStill = true;
                 return true;
             }
-            // Escape with a dash if one is ready.
-            for (int slot = 0; slot < 3 && nearestEnemy < 7f; slot++)
-                if (u.Hero.Abilities[slot].Kind == AbilityKind.Dash && CanCast(u, slot))
-                {
-                    u.Input.CastSlot = slot;
-                    u.Input.Aim = SteerTo(u, home) * u.Hero.Abilities[slot].Range;
-                    break;
-                }
+            // Escape with a dash if one is ready and no wall cuts it short.
+            int dash = nearestEnemy < 7f ? ReadyDash(u) : -1;
+            if (dash >= 0)
+            {
+                Vec2 way = SteerTo(u, home);
+                float range = u.Hero.Abilities[dash].Range;
+                if (Vec2.Distance(u.Position, Nav.DashEnd(u.Position, way, range)) > range * 0.5f) { u.Input.CastSlot = dash; u.Input.Aim = way * range; }
+            }
             return true;
+        }
+
+        /// <summary>The slot of a dash that can be used now, or -1.</summary>
+        int ReadyDash(Unit u)
+        {
+            for (int slot = 0; slot < 3; slot++) if (u.Hero.Abilities[slot].Kind == AbilityKind.Dash && CanCast(u, slot)) return slot;
+            return -1;
+        }
+
+        readonly List<Vec2> _detour = new List<Vec2>();
+
+        float WalkLength(Vec2 from, Vec2 to)
+        {
+            if (!Nav.FindPath(from, to, _detour)) return float.PositiveInfinity;
+            float length = 0f;
+            foreach (var p in _detour) { length += Vec2.Distance(from, p); from = p; }
+            return length;
+        }
+
+        /// <summary>
+        /// Goes through a thin wall at a marked spot when that shortens the whole way. The dash itself saves time too, so a little
+        /// is enough. Beginners do not know the spots.
+        /// </summary>
+        void TakeShortcut(Bot bot)
+        {
+            Unit u = bot.Hero;
+            if (!u.Alive || bot.Level == BotLevel.Easy || bot.StandStill || u.Input.CastSlot >= 0) return;
+            int slot = ReadyDash(u);
+            // Without a hurry, keep enough mana for a fight.
+            if (slot < 0 || (!bot.Retreating && u.Mana < u.Stats.Mana * 0.4f)) return;
+            // On a long way the next goal is only a place to pass, so look at where it leads.
+            Vec2 goal = bot.Via != null && bot.Goal.Equals(bot.ViaSpot) ? bot.RouteGoal : bot.Goal;
+            const float reach = 12f, saved = 2f;
+            float best = float.MaxValue;
+            Vec2 near = Vec2.Zero, through = Vec2.Zero;
+            for (int i = 0; i < Places.DashSides.Length; i++)
+            {
+                Place here = Places.DashSides[i], there = Places.DashSides[i ^ 1];
+                float first = here.WalkFrom(u.Position, Nav.Phase);
+                if (first > reach) continue;
+                float length = first + Vec2.Distance(here.Center, there.Center) + there.WalkFrom(goal, Nav.Phase);
+                if (length < best) (best, near, through) = (length, here.Center, there.Center);
+            }
+            if (best == float.MaxValue || WalkLength(u.Position, goal) - best < saved) return;
+            if (Danger(_minds[u.Team], through, 1f) > StrengthNear(u.Team, u.Position, 11f)) return;
+
+            // Go as soon as the dash gets through from here, otherwise walk up to the wall first.
+            Vec2 offset = through - u.Position;
+            if (offset.Length <= u.Hero.Abilities[slot].Range && Vec2.Distance(Nav.DashEnd(u.Position, offset.Normalized, offset.Length), through) < 0.5f) { u.Input.CastSlot = slot; u.Input.Aim = offset; }
+            else bot.Goal = near;
         }
 
         static bool ClosestGrass(Vec2 p, float reach, out Vec2 grass)
@@ -265,6 +315,9 @@ namespace Emberveil.Sim
 
                 float reach = a.Kind == AbilityKind.Nova ? a.Radius : a.Kind == AbilityKind.Empower ? u.AttackRange + 2.5f : Math.Min(a.Range, 13f);
                 if (distance > reach) continue;
+                // A leap at someone behind a wall would end in front of it.
+                Vec2 gap = target.Position - u.Position;
+                if (a.Kind == AbilityKind.Dash && Vec2.Distance(Nav.DashEnd(u.Position, gap.Normalized, distance), target.Position) > 1.5f) continue;
                 float travel = a.Kind == AbilityKind.Skillshot ? distance / a.ProjectileSpeed + a.CastTime : a.Kind == AbilityKind.Area ? a.Delay + a.CastTime : 0f;
                 float error = bot.Level == BotLevel.Easy ? 2.2f : bot.Level == BotLevel.Normal ? 1f : 0.35f;
                 Vec2 lead = target.IsHero ? HeadingOf(u.Team, target) * (target.MoveSpeed * travel * 0.8f) : Vec2.Zero;

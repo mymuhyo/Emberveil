@@ -58,6 +58,13 @@ static class Lab
         }
     }
 
+    static bool CrossesWall(Vec2 a, Vec2 b, int phase)
+    {
+        int steps = (int)(Vec2.Distance(a, b) / 0.1f) + 1;
+        for (int i = 0; i <= steps; i++) { int cell = MapGrid.IndexOf(Vec2.Lerp(a, b, i / (float)steps)); if (cell >= 0 && MapGrid.KindOf(cell, phase) == GroundKind.Wall) return true; }
+        return false;
+    }
+
     static Result Play(int seed, BotLevel dawn, BotLevel dusk, bool tell = false)
     {
         var sim = new MatchSim(new MatchConfig { Seed = seed * 7919, BotLevels = new[] { dawn, dusk } });
@@ -65,12 +72,15 @@ static class Lab
         var clock = Stopwatch.StartNew();
         var unseenAt = new float[10]; var hiddenAt = new float[10];
         for (int i = 0; i < 10; i++) unseenAt[i] = hiddenAt[i] = -99f;
+        var dashFrom = new Vec2?[10];
         while (sim.Winner < 0 && sim.Time < 2400f)
         {
+            var started = (Vec2?[])dashFrom.Clone();
             sim.Step();
             r.Steps++;
             foreach (var u in sim.Heroes)
             {
+                if (u.DashTime <= 0f) dashFrom[u.HeroSlot] = null; else if (dashFrom[u.HeroSlot] == null) dashFrom[u.HeroSlot] = u.Position;
                 if (!u.Alive) continue;
                 if (!u.VisibleTo[1 - u.Team]) unseenAt[u.HeroSlot] = sim.Time;
                 if (sim.IsHidden(u)) hiddenAt[u.HeroSlot] = sim.Time;
@@ -89,6 +99,12 @@ static class Lab
                 void Count(string what) => r.Used[what] = r.Used.GetValueOrDefault(what) + 1;
                 if (e.Type == SimEventType.StoneTurned) Count("stone at " + Places.Near(e.Position).Name);
                 if (e.Type == SimEventType.SpotUsed) Count((sim.Spots[e.Index].Kind == SpotKind.Rune ? "rune at " : "spring at ") + Places.Near(e.Position).Name);
+                if (e.Type == SimEventType.Cast && sim.Find(e.Source).Hero.Abilities[e.Index].Kind == AbilityKind.Dash) Count("dash");
+                if (e.Type == SimEventType.DashEnd && started[sim.Find(e.Source).HeroSlot] is Vec2 start && CrossesWall(start, e.Position, sim.Nav.Phase))
+                {
+                    Count("dash through a wall");
+                    Count("wall dash near " + Places.Near(Vec2.Lerp(start, e.Position, 0.5f)).Name);
+                }
                 if (e.Type == SimEventType.Blessed) r.Blessings++;
                 if (e.Type == SimEventType.TeamCall && e.Index == (int)CallKind.Push) Count("push " + new[] { "north", "middle", "south" }[e.Target]);
                 if (e.Type == SimEventType.StructureDown) { Unit fallen = sim.Find(e.Target); if (fallen != null && fallen.Lane >= 0) Count("tower lost " + new[] { "north", "middle", "south" }[fallen.Lane]); }

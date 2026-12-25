@@ -317,7 +317,7 @@ namespace Emberveil.EditorTools
         static void BuildForestTrees()
         {
             foreach (float s in new[] { -1f, 1f })
-                foreach (var (x, y, size, season) in new[] { (-49.4f, 9.0f, 0.86f, 0), (-33.2f, 8.1f, 0.90f, 1), (-28.4f, 8.2f, 0.72f, 0), (-13.4f, 8.8f, 0.80f, 0), (-46.4f, 20.6f, 0.90f, 0), (-30.6f, 29.0f, 0.95f, 1), (-27.2f, 30.4f, 0.70f, 0) })
+                foreach (var (x, y, size, season) in new[] { (-49.4f, 9.0f, 0.86f, 0), (-33.2f, 8.1f, 0.90f, 1), (-28.4f, 8.2f, 0.72f, 0), (-15.4f, 8.5f, 0.80f, 0), (-46.4f, 20.6f, 0.90f, 0), (-30.6f, 29.0f, 0.95f, 1), (-27.2f, 30.4f, 0.70f, 0) })
                     Tree(new Vector2(-s * x, y), size, season, true);
         }
 

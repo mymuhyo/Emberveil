@@ -101,6 +101,22 @@ namespace Emberveil.Sim
             Wall(-50.6f, -19.1f, -45.3f, -22.3f), Wall(-39, -26.1f, -30.2f, -31.3f), Wall(-20.4f, -32.2f, -16.6f, -32.2f),
         };
 
+        // ---- Dash spots: the only places where a dash goes through a wall ---------------------
+
+        /// <summary>
+        /// From one side of a wall to the other. Only walls up to <see cref="MapLayout.MaxDashWall"/> thick may have one, which
+        /// leaves out the long forest walls (2.6 m).
+        /// </summary>
+        public static readonly Capsule[] DashSpots =
+        {
+            // The spur between the Highwood and the north river.
+            DashSpot(-12.2f, 10.9f, -8, 12.1f),
+            // Out of the Vault, or into it, past both doors.
+            DashSpot(-21, -12, -21, -16), DashSpot(-21, -24, -21, -28),
+            // The Sunken Court, beside its two gates.
+            DashSpot(-5.5f, -12, -5.5f, -16), DashSpot(-5.5f, -28, -5.5f, -32),
+        };
+
         // ---- Tall grass --------------------------------------------------------------------
 
         public static readonly Disc[] Brush =
@@ -153,6 +169,7 @@ namespace Emberveil.Sim
         };
 
         static Vec2 V(float x, float y) => new Vec2(x, y);
+        static Capsule DashSpot(float ax, float ay, float bx, float by) => new Capsule(V(ax, ay), V(bx, by), MapLayout.DashSpotHalfWidth);
         static Capsule Wall(float ax, float ay, float bx, float by, float halfWidth = 1.3f) => new Capsule(V(ax, ay), V(bx, by), halfWidth);
     }
 }

@@ -82,8 +82,8 @@ namespace Emberveil
 
         public void HideAim() => _range.Visible = _area.Visible = _line.Visible = _cone.Visible = false;
 
-        /// <summary>Shows where an ability would land. <paramref name="aim"/> is an offset from the hero.</summary>
-        public void ShowAim(Vector3 from, AbilityDef ability, Vector2 aim, bool cancelling)
+        /// <summary>Shows where an ability would land. <paramref name="aim"/> is an offset from the hero. <paramref name="nav"/> knows which walls stop a dash.</summary>
+        public void ShowAim(Vector3 from, AbilityDef ability, Vector2 aim, bool cancelling, NavGrid nav)
         {
             HideAim();
             Color main = cancelling ? Palette.Danger : Palette.Frost, soft = main.WithAlpha(0.5f);
@@ -110,8 +110,12 @@ namespace Emberveil
                     break;
                 case AbilityKind.Dash:
                     _range.Set(from, 0f, Vector2.one * ability.Range, soft, 0.04f);
-                    _line.Set(from + forward * 0.5f, yaw, new Vector2(0.9f, Mathf.Max(0.5f, forward.magnitude * 0.5f)), main.WithAlpha(0.8f), 0.25f);
-                    if (ability.Radius > 0f) _area.Set(from + forward, 0f, Vector2.one * ability.Radius, main.WithAlpha(0.8f), 0.2f);
+                    // The same rule as the dash itself, so the line ends where the hero will.
+                    Vec2 start = new Vec2(from.x, from.z), end = nav.DashEnd(start, new Vec2(aim.x, aim.y).Normalized, Mathf.Max(MatchSim.ShortestDash, aim.magnitude));
+                    Vector3 land = UnitView.Flat(end);
+                    float reach = Vec2.Distance(start, end) * 0.5f;
+                    if (reach > 0.1f) _line.Set((UnitView.Flat(start) + land) * 0.5f, yaw, new Vector2(0.9f, reach), main.WithAlpha(0.8f), 0.25f);
+                    if (ability.Radius > 0f) _area.Set(land, 0f, Vector2.one * ability.Radius, main.WithAlpha(0.8f), 0.2f);
                     break;
                 default:
                     _range.Set(from, 0f, Vector2.one * Mathf.Max(ability.Radius, ability.Range), main.WithAlpha(0.8f), 0.15f);
