@@ -1,6 +1,6 @@
 #!/bin/bash
 # fall : in a match, pictures of a tower at 42 % and 10 % health and while it collapses → shots/fall_*.png
-S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin
+S=$(cd "$(dirname "$0")/.." && pwd); B=$S/bin
 one() { sed "s/HPf/$1/" $S/tower.cs > $S/_a.cs; $B/uc script eval --file $S/_a.cs --timeout 60 --result-only; }
 $B/tour fall 65 -18,-5,start
 one 0.42f; sleep 1.6; $B/shot fall_42; one 0.1f; sleep 1.4; $B/shot fall_10

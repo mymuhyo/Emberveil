@@ -1,5 +1,5 @@
 # Labelled blueprint of the proposed map, drawn from the same grid the bots walked on.
-import numpy as np, sys
+import numpy as np, pathlib, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 K=12; W,H=176,112; g=np.loadtxt('grid.csv',delimiter=',').astype(int)
 A=np.zeros((H,W,6),int)
@@ -14,7 +14,7 @@ paint(land,(92,136,84)); half=np.zeros_like(land); half[H//2:]=True
 paint(land&half,(124,128,104)); paint(reg==1,(196,168,128)); paint(reg==2,(172,166,190))
 paint((lv==1),(178,204,104)); paint((lv==-1)&(reg==0),(84,152,176)); paint((k0==3)&(k1==3)|((k0==3)|(k1==3)),(44,30,84)); paint(((k0==2)|(k0==4)|(k1==2)),(70,64,82),3); paint((k0==4),(140,112,66),3)
 paint((bri==0),(186,112,66),3); paint((bri==1),(255,176,64),3); paint((bri==2),(96,148,255),3); paint((br>=0),(34,92,46),3)
-d=ImageDraw.Draw(im); F='/home/muhyo/Projects/mlbb_clone/Emberveil/Assets/_Game/Art/Fonts/NotoSans-Bold.ttf'; f=lambda s:ImageFont.truetype(F,s)
+d=ImageDraw.Draw(im); F=str(pathlib.Path(__file__).resolve().parents[3]/'Assets/_Game/Art/Fonts/NotoSans-Bold.ttf'); f=lambda s:ImageFont.truetype(F,s)
 P=lambda x,y:((x+88)*K,(56-y)*K)
 def text(x,y,s,size=20,c=(255,255,255)): d.text(P(x,y),s,font=f(size),fill=c,anchor='mm',align='center',stroke_width=3,stroke_fill=(20,18,34))
 def dot(x,y,r,c,ring=(20,18,34)):

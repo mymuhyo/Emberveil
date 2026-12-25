@@ -1,5 +1,5 @@
-diff -ru '--exclude=*.meta' '--exclude=Map2.cs' '--exclude=Vision2.cs' '--exclude=MapLayout.cs' '--exclude=Vision.cs' /home/muhyo/Projects/mlbb_clone/Emberveil/Assets/_Game/Sim/Bots/Bots.cs sim2/Bots/Bots.cs
---- /home/muhyo/Projects/mlbb_clone/Emberveil/Assets/_Game/Sim/Bots/Bots.cs	2026-12-24 01:26:53.579463509 +0800
+diff -ru '--exclude=*.meta' '--exclude=Map2.cs' '--exclude=Vision2.cs' '--exclude=MapLayout.cs' '--exclude=Vision.cs' Assets/_Game/Sim/Bots/Bots.cs sim2/Bots/Bots.cs
+--- Assets/_Game/Sim/Bots/Bots.cs	2026-12-24 01:26:53.579463509 +0800
 +++ sim2/Bots/Bots.cs	2026-12-24 16:13:51.196531607 +0800
 @@ -18,8 +18,9 @@
          }
@@ -42,8 +42,8 @@ diff -ru '--exclude=*.meta' '--exclude=Map2.cs' '--exclude=Vision2.cs' '--exclud
              {
                  if (CampRespawnIn(i) > 4f || Progress(MapLayout.Camps[i], u.Team) > 0.5f) continue;
                  float distance = Vec2.Distance(u.Position, MapLayout.Camps[i]);
-diff -ru '--exclude=*.meta' '--exclude=Map2.cs' '--exclude=Vision2.cs' '--exclude=MapLayout.cs' '--exclude=Vision.cs' /home/muhyo/Projects/mlbb_clone/Emberveil/Assets/_Game/Sim/MatchSim.cs sim2/MatchSim.cs
---- /home/muhyo/Projects/mlbb_clone/Emberveil/Assets/_Game/Sim/MatchSim.cs	2026-12-24 12:30:54.999700793 +0800
+diff -ru '--exclude=*.meta' '--exclude=Map2.cs' '--exclude=Vision2.cs' '--exclude=MapLayout.cs' '--exclude=Vision.cs' Assets/_Game/Sim/MatchSim.cs sim2/MatchSim.cs
+--- Assets/_Game/Sim/MatchSim.cs	2026-12-24 12:30:54.999700793 +0800
 +++ sim2/MatchSim.cs	2026-12-24 16:13:25.695850099 +0800
 @@ -23,6 +23,7 @@
          public const float FirstShiftAt = 120f, ShiftInterval = 90f, ShiftWarning = 10f;

@@ -10,6 +10,6 @@ UnityEditor.EditorApplication.CallbackFunction f=null; f=()=>{ if(UnityEngine.Ti
  if(phase!=was){ was=phase; set(k); } if(k!=1) UnityEngine.Shader.SetGlobalFloat("_EvFog",1f); else UnityEngine.Shader.SetGlobalFloat("_EvFog",0f);
  g.Runner.Rig.Pose(new UnityEngine.Vector3(0f,22.4f,-16.8f),UnityEngine.Vector3.zero,38f,true);
  UnityEngine.FrameTimingManager.CaptureFrameTimings(); if(t-phase*1.2f>0.4f && UnityEngine.FrameTimingManager.GetLatestTimings(1,ft)>0 && ft[0].gpuFrameTime>0) all[k].Add(ft[0].gpuFrameTime);
- if(t>40f){ UnityEditor.EditorApplication.update-=f; set(0); string s=""; for(int i=0;i<n;i++){ all[i].Sort(); s+=names[i]+" "+(all[i].Count>0?all[i][all[i].Count/2].ToString("F2"):"?")+" ms ("+all[i].Count+")\n"; } System.IO.File.WriteAllText("/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/speed_parts.txt",s); } };
+ if(t>40f){ UnityEditor.EditorApplication.update-=f; set(0); string s=""; for(int i=0;i<n;i++){ all[i].Sort(); s+=names[i]+" "+(all[i].Count>0?all[i][all[i].Count/2].ToString("F2"):"?")+" ms ("+all[i].Count+")\n"; } System.IO.File.WriteAllText(UnityEngine.Application.dataPath+"/../Tools/dev/speed_parts.txt",s); } };
 UnityEditor.EditorApplication.update+=f;
 return UnityEngine.Screen.width+"x"+UnityEngine.Screen.height+" scale "+scale+" cameras "+UnityEngine.Camera.allCamerasCount+" birds "+(birds!=null)+" breaking materials "+towers.Count+" msaa "+urp.msaaSampleCount+" chip "+UnityEngine.SystemInfo.graphicsDeviceName;

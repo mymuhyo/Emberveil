@@ -1,5 +1,5 @@
 #!/bin/bash
 # errors [mark] : prints errors, exceptions and shader errors the Editor logged since the last `errors mark`
-L=/home/muhyo/Projects/mlbb_clone/Emberveil/Logs/Editor.log; M=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev/_mark
+R=$(cd "$(dirname "$0")/../../.." && pwd); L=$R/Logs/Editor.log; M=$R/Tools/dev/_mark
 if [ "$1" = mark ]; then wc -l < $L > $M; exit; fi
 tail -n +$(($(cat $M 2>/dev/null || echo 0) + 1)) $L | grep -A9 "Exception: \|Shader error\|error CS\|^Error" | grep -v "StackTraceUtility\|^--$" | sort | uniq -c | sort -rn | head -${N:-14} | cut -c1-230
