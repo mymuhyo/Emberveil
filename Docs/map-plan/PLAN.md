@@ -323,4 +323,6 @@ The user relaxed the match length on 24 December: longer than 12 to 13 minutes i
 | Dashes through a wall a match | 3.8, anywhere | 2.2, at the spots | |
 
 - Checked: 65 of 65 rules tests (12 new) pass, run with .NET outside Unity.
-- Still open, needs Unity: the spots are not visible in the game yet, and the aiming line does not show that a wall stops a dash.
+- **Visible in the game:** every spot has a doorstep of cut stone on both sides of its wall, with arrows of light that run toward it, readable by day and by night (`WorldBuilder.DashSpots.cs`). One tree on the spur moved 2 m along its wall, because its crown covered a doorstep.
+- **The aiming line** and the landing circle of a dash end where the dash will (`GroundMarkers.cs`, by the same `Nav.DashEnd`).
+- Checked in a match: Brakka, Sable and Tamsin through all five kinds of spot in both directions. The wall covers part of a hero for about a tenth of a second, and columns and arches in front open up.

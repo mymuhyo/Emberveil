@@ -40,6 +40,7 @@ namespace Emberveil.EditorTools
             BuildGates(world);
             BuildBaseGates(world);
             BuildSpots(world);
+            BuildDashSpots(world);
             BuildDressing(world);
             BuildBirds(world);
             BuildMaw(world);
