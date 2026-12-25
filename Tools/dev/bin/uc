@@ -1,4 +1,4 @@
 #!/bin/bash
 # unity command wrapper for this project
-export UNITY_PROJECT_PATH=/home/muhyo/Projects/mlbb_clone/Emberveil
+export UNITY_PROJECT_PATH=$(cd "$(dirname "$0")/../../.." && pwd)
 exec unity command "$@" --caller plugin --skill unity-pipeline

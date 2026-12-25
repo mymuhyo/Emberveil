@@ -1,6 +1,6 @@
 #!/bin/bash
 # places [build] [name,x,y ...] : pictures places by day and night on numbered sheets (shots/places_1.png ...); without names, one of every kind
-S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin
+S=$(cd "$(dirname "$0")/.." && pwd); B=$S/bin
 if [ "$1" = build ]; then shift; $B/uc script recompile --wait --result-only 2>&1 | grep -E "error CS" && exit 1
   $B/uc script eval 'Emberveil.EditorTools.WorldBuilder.Build(); return 1;' --timeout 280 --result-only 2>&1 | grep -o "Runtime Error.*" | sed 's/\\n/\n/g' | head -6 | cut -c1-220 | grep . && exit 1
 else $B/uc script eval 'UnityEditor.AssetDatabase.Refresh(); return 1;' --timeout 100 --result-only >/dev/null; fi

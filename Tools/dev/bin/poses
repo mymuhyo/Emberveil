@@ -1,4 +1,4 @@
 #!/bin/bash
 # poses <shot> <clips,comma separated> <turn> [hero] : one row per clip, six moments each
-S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin; H=${4:-orrin}
+S=$(cd "$(dirname "$0")/.." && pwd); B=$S/bin; H=${4:-orrin}
 sed "s/CLIPS/$2/;s/TURN/$3/;s/HERO/$H/;s/BODY/\"$H\"/" $S/poses.cs > $S/_ps.cs; $B/uc script eval --file $S/_ps.cs --timeout 40 --result-only | cut -c1-300; sleep 0.7; $B/shot $1 1500 1000
