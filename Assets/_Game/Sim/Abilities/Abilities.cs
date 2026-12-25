@@ -5,6 +5,8 @@ namespace Emberveil.Sim
     public sealed partial class MatchSim
     {
         const float DashSpeed = 20f;
+        /// <summary>A dash aimed closer than this still goes this far.</summary>
+        public const float ShortestDash = 1.5f;
 
         public bool CanCast(Unit u, int slot) =>
             u.CanAct && u.AbilityRank(slot) > 0 && u.Cooldowns[slot] <= 0f && u.Mana >= u.Hero.Abilities[slot].ManaCost;
@@ -151,7 +153,7 @@ namespace Emberveil.Sim
         void BeginDash(Unit u, AbilityDef a, int slot)
         {
             Vec2 direction = u.CastAim.Normalized;
-            u.DashEnd = Nav.DashEnd(u.Position, direction, Math.Max(1.5f, u.CastAim.Length));
+            u.DashEnd = Nav.DashEnd(u.Position, direction, Math.Max(ShortestDash, u.CastAim.Length));
             u.DashTime = Math.Max(Dt, Vec2.Distance(u.Position, u.DashEnd) / DashSpeed);
             u.DashVelocity = direction * DashSpeed;
             u.DashSlot = slot;

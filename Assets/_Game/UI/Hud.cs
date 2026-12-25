@@ -427,7 +427,7 @@ namespace Emberveil
                     ? new Vector2(target.Position.X - player.Position.X, target.Position.Y - player.Position.Y)
                     : new Vector2(player.Facing.X, player.Facing.Y) * (ability.Range * (ability.Kind == AbilityKind.Area ? 0.6f : 1f));
             }
-            _markers.ShowAim(_runner.PlayerView.Position, ability, aim, cancelling);
+            _markers.ShowAim(_runner.PlayerView.Position, ability, aim, cancelling, _runner.Sim.Nav);
         }
 
         void Release(int slot, Vector2 drag, bool cancelled)
