@@ -25,6 +25,9 @@ VecShape includes code under Tencent's Hunyuan-FlashVDM licence: fine for privat
 ## matchlab: bot matches without Unity
 `matchlab/run.sh 60 name` plays 60 whole matches with the game's own rules in about half a minute and prints the targets of the map plan, how often every named place, stone, spring, rune and camp is used, match length, wins, kills by area and what bots spend their time on. `dawn=easy dusk=hard` sets two levels against each other, `first=400` picks other seeds, `tell=3` tells one match as a story, `speed=1` measures what a step costs, and `SIM=<folder>` measures another copy of the rules. `heat.py build/name.csv picture.png` draws where heroes walked (blue to red) and died (white, 3 kills or more on one spot).
 
+## simtests: the rule tests without Unity
+`dotnet test Tools/simtests` runs the tests in `Assets/_Game/Tests/Sim` in about 10 seconds with the .NET 10 SDK. GitHub runs them on every pull request (`.github/workflows/rule-tests.yml`). New test files there are picked up by themselves. The play tests need Unity and are not part of it.
+
 ## The Maw and its boss
 
 - `Assets/_Game/Editor/WorldBuilder.Maw.cs` builds the whole place, `MawView.cs` moves it, `Maw.shader` draws the cloud and `Dial.shader` the light in the floor.
