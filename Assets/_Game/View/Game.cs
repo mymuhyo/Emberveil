@@ -13,7 +13,7 @@ namespace Emberveil
     {
         public enum Screen { Title, Select, Match, Ending, Results }
 
-        static readonly Vector3 Stage = UnitView.Flat(MapLayout.BasePosition(0) + new Vec2(2f, -3f));
+        static readonly Vector3 Stage = GroundHeight.Place(MapLayout.BasePosition(0) + new Vec2(2f, -3f));
 
         public Screen Current { get; private set; }
         public MatchRunner Runner { get; private set; }
