@@ -151,13 +151,8 @@ namespace Emberveil.Sim
         void BeginDash(Unit u, AbilityDef a, int slot)
         {
             Vec2 direction = u.CastAim.Normalized;
-            float distance = Math.Max(1.5f, u.CastAim.Length);
-            // A dash may cross a gap, but it must land on ground.
-            while (distance > 0.3f && !Nav.IsWalkable(u.Position + direction * distance)) distance -= 0.4f;
-            distance = Math.Max(0f, distance);
-            u.DashEnd = u.Position + direction * distance;
-            if (!Nav.IsWalkable(u.DashEnd)) { u.DashEnd = u.Position; distance = 0f; }
-            u.DashTime = Math.Max(Dt, distance / DashSpeed);
+            u.DashEnd = Nav.DashEnd(u.Position, direction, Math.Max(1.5f, u.CastAim.Length));
+            u.DashTime = Math.Max(Dt, Vec2.Distance(u.Position, u.DashEnd) / DashSpeed);
             u.DashVelocity = direction * DashSpeed;
             u.DashSlot = slot;
         }

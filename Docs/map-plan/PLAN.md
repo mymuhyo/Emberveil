@@ -303,3 +303,24 @@ The user relaxed the match length on 24 December: longer than 12 to 13 minutes i
 - **The look is unchanged:** no shader, texture or graphics setting was touched, and the fog picture equals the first version in all 236,544 cells compared. 60 whole bot matches play out exactly as before. 53 of 53 editor tests and 4 of 4 Play Mode tests pass.
 - **Nothing cheap is left on the graphics side.** On High, turning shadows off completely would save about 10% of a picture; screen effects, mist and the interface 1 to 2% each. Going further means changing the look.
 - Not measured: how much cooler the phone gets. If it ever gets hot, "Frame rate" in the settings (30, 60, 90 or 120) is the first thing to lower.
+
+**The dash rule of section 4 is built (25 December 2026).** A dash goes through a wall only at a marked spot, and only if the wall is at most 2.5 m thick. Before, it crossed any wall as long as it ended on open ground.
+
+- **Marked spots** (5 in each half): two into the Vault, two into the Sunken Court beside its gates, and one through the spur between the Highwood and the north river. The way around is 9 to 18 m, or 6 m by the Court when its gate is open. They are `DashSpots` in `MapData.cs`.
+- **The long forest walls have none,** because they are 2.6 m thick. A spot there needs a thinner wall first.
+- **Unchanged:** dashes still fly over chasms and ledges. A closed gate counts as a wall. Sable's Nightfold is not a dash and still appears behind its target.
+- **Bots** on Normal and Hard take a spot when it shortens their way, and no bot leaps at someone behind a wall it cannot pass. Easy bots do not look for the spots.
+
+| 2,000 matches each, Normal against Normal | Old rule | New rule | Target |
+|---|---|---|---|
+| Dawn wins | 49.1% (983) | 49.3% (986) | 48 to 52% |
+| Match length, middle value | 12.4 min | 12.6 min | longer is fine |
+| Matches under 9 min / under 8 min | 1.0% / 0.0% | 0.9% / 0.1% | only a few |
+| Ground that carries 80% of hero time | 45.8% | 45.9% | at least 40% |
+| Ground nearly untouched | 11.8% | 11.7% | under 15% |
+| Kills away from lanes and bases | 48.6% | 48.7% | at least 40% |
+| Shrine captures a match | 3.33 | 3.35 | 2 to 4 |
+| Dashes through a wall a match | 3.8, anywhere | 2.2, at the spots | |
+
+- Checked: 65 of 65 rules tests (12 new) pass, run with .NET outside Unity.
+- Still open, needs Unity: the spots are not visible in the game yet, and the aiming line does not show that a wall stops a dash.

@@ -81,11 +81,14 @@ namespace Emberveil.Sim
         public static readonly Place[] MawDoors = Both(MapData.MawDoors), CourtDoors = Both(MapData.CourtDoors), All = Both(MapData.Places);
         public static readonly Place Maw = Array.Find(All, p => p.Center.Equals(MapLayout.BossPosition)), Court = Array.Find(All, p => p.Center.Equals(MapLayout.ShrinePosition));
 
+        /// <summary>The ground on both sides of every dash spot: a side and the one across the wall follow each other.</summary>
+        public static readonly Place[] DashSides = SidesOf(MapLayout.DashSpots);
+
         static Places()
         {
             var ring = new List<int>[15];
             for (int i = 0; i < ring.Length; i++) ring[i] = new List<int>();
-            foreach (var group in new[] { MawDoors, CourtDoors, All })
+            foreach (var group in new[] { MawDoors, CourtDoors, All, DashSides })
                 foreach (var place in group)
                     for (int phase = 0; phase < 2; phase++) place.Measure(phase, ring);
         }
@@ -98,6 +101,13 @@ namespace Emberveil.Sim
             Place best = All[0];
             foreach (var place in All) if (Vec2.SqrDistance(place.Center, p) < Vec2.SqrDistance(best.Center, p)) best = place;
             return best;
+        }
+
+        static Place[] SidesOf(Capsule[] spots)
+        {
+            var sides = new Place[spots.Length * 2];
+            for (int i = 0; i < sides.Length; i++) sides[i] = new Place("a thin wall", PlaceKind.Door, i % 2 == 0 ? spots[i / 2].A : spots[i / 2].B);
+            return sides;
         }
 
         static Place[] Both(Place[] dawn)

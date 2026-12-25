@@ -50,6 +50,32 @@ namespace Emberveil.Sim
             return true;
         }
 
+        /// <summary>
+        /// Where a dash ends: the farthest ground on its way. It flies over chasms and ledges, but a wall stops it unless the
+        /// wall is thin and the dash goes through at a marked spot.
+        /// </summary>
+        public Vec2 DashEnd(Vec2 from, Vec2 direction, float distance)
+        {
+            const float step = 0.1f;
+            Vec2 end = from;
+            float wall = 0f;
+            for (float d = 0f; d < distance;)
+            {
+                float next = Math.Min(distance, d + step);
+                Vec2 p = from + direction * next;
+                int cell = MapGrid.IndexOf(p);
+                GroundKind kind = cell < 0 ? GroundKind.Void : MapGrid.KindOf(cell, Phase);
+                if (kind == GroundKind.Wall)
+                {
+                    wall += next - d;
+                    if (wall > MapLayout.MaxDashWall || !MapLayout.OnDashSpot(p)) break;
+                }
+                else if (kind == GroundKind.Floor) end = p;
+                d = next;
+            }
+            return end;
+        }
+
         /// <summary>Moves toward the target point, sliding along edges instead of leaving the ground.</summary>
         public Vec2 Slide(Vec2 from, Vec2 to)
         {

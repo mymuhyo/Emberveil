@@ -115,7 +115,12 @@ namespace Emberveil.Sim
         /// </summary>
         public const float WallInset = 0.45f, WallHeight = 1.4f, WallCrown = 1.5f;
 
+        /// <summary>The thickest wall a dash can go through, and how wide a marked spot is to each side.</summary>
+        public const float MaxDashWall = 2.5f, DashSpotHalfWidth = 1.5f;
+
         public static readonly Capsule[] Walls = Both(MapData.Walls);
+        /// <summary>Where a dash goes through a wall. A and B are the ground on its two sides.</summary>
+        public static readonly Capsule[] DashSpots = Both(MapData.DashSpots);
         public static readonly Bridge[] Bridges = Both(MapData.Bridges);
         public static readonly Bridge[] Gates = Both(MapData.Gates);
         public static readonly Hill[] Hills = Both(MapData.Hills);
@@ -220,6 +225,12 @@ namespace Emberveil.Sim
             Vec2[] path = MapData.Lanes[lane];
             for (int i = 0; i + 1 < path.Length; i++) best = Math.Min(best, Vec2.DistanceToSegment(p, path[i], path[i + 1]));
             return best;
+        }
+
+        public static bool OnDashSpot(Vec2 p)
+        {
+            foreach (var spot in DashSpots) if (spot.Contains(p)) return true;
+            return false;
         }
 
         public static int BrushAt(Vec2 p)
