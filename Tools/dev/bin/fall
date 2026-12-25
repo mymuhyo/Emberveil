@@ -1,10 +1,10 @@
 #!/bin/bash
 # fall : in a match, pictures of a tower at 42 % and 10 % health and while it collapses → shots/fall_*.png
 S=/home/muhyo/Projects/mlbb_clone/Emberveil/Tools/dev; B=$S/bin
-one() { sed "s/HPf/$1/" $S/_tower.cs > $S/_a.cs; $B/uc script eval --file $S/_a.cs --timeout 60 --result-only; }
+one() { sed "s/HPf/$1/" $S/tower.cs > $S/_a.cs; $B/uc script eval --file $S/_a.cs --timeout 60 --result-only; }
 $B/tour fall 65 -18,-5,start
 one 0.42f; sleep 1.6; $B/shot fall_42; one 0.1f; sleep 1.4; $B/shot fall_10
-(cat $S/_tower.cs | sed 's/HPf/0.1f/;s/return .*//'; echo 'UnityEngine.Time.timeScale=0.22f; typeof(Emberveil.Sim.MatchSim).GetMethod("Kill",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(s,new object[]{tower,s.Heroes[5]}); return tower.Alive;') > $S/_a.cs
+(cat $S/tower.cs | sed 's/HPf/0.1f/;s/return .*//'; echo 'UnityEngine.Time.timeScale=0.22f; typeof(Emberveil.Sim.MatchSim).GetMethod("Kill",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(s,new object[]{tower,s.Heroes[5]}); return tower.Alive;') > $S/_a.cs
 $B/uc script eval --file $S/_a.cs --timeout 60 --result-only
 for i in 1 2 3 4 5 6 7 8 9; do $B/shot fall_d$i; sleep 0.35; done
 $B/uc script eval 'UnityEngine.Time.timeScale=3f; return 1;' --result-only >/dev/null; sleep 4; $B/shot fall_after
