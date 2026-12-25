@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: minion_brute
-  m_Shader: {fileID: 4800000, guid: 249fadc5d577b596e83597b8ab3a643e, type: 3}
+  m_Shader: {fileID: 4800000, guid: 0a35e31bab9c4f34792fb3825b587698, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -24,20 +24,36 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 644c0639cb859120e9c4394a4a69e35a, type: 3}
+        m_Texture: {fileID: 2800000, guid: f5c0973589eaf68988b2154dec75cd03, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 2800000, guid: bdb07af8a098aa7debad0517dbee6778, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: e7ebc5ba3eed2ae4495b6f313c2f641c, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _DetailStrength: 1
     - _Dissolve: 0
+    - _FootLight: 1.15
     - _Mark: 0
     - _Rim: 0.7
+    - _Shine: 1
+    - _Tall: 2.55
+    - _TopLight: 2.3
+    - _Veil: 0
     - _VertexTint: 0
+    - _Vivid: 1.55
     - _Wind: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Emission: {r: 0, g: 0, b: 0, a: 0}
     - _Flash: {r: 1, g: 1, b: 1, a: 0}
+    - _GlowColor: {r: 3, g: 1.2, b: 0.35, a: 1}
     - _TeamColor: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

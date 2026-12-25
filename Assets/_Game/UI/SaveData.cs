@@ -9,6 +9,8 @@ namespace Emberveil
     public sealed class SaveData
     {
         public int quality = 1, frameRate = 60, lastHero = 4, difficulty = 1, matches, wins, bestKills;
+        /// <summary>Which kinds of places were already explained, one bit each. See <see cref="Tutorial"/>.</summary>
+        public int placesTold;
         public float music = 0.6f, effects = 0.9f, cameraDistance = 0.4f;
         public bool showFps = true, shake = true, tutorialDone;
         public int[] heroMatches = new int[5], heroWins = new int[5];
@@ -45,6 +47,7 @@ namespace Emberveil
             s.effects = Portion(s.effects, 0.9f);
             s.cameraDistance = Portion(s.cameraDistance, 0.4f);
             s.matches = Mathf.Max(0, s.matches);
+            s.placesTold &= 15;
             s.wins = Mathf.Clamp(s.wins, 0, s.matches);
             if (s.heroMatches == null || s.heroMatches.Length != 5) s.heroMatches = new int[5];
             if (s.heroWins == null || s.heroWins.Length != 5) s.heroWins = new int[5];

@@ -10,12 +10,16 @@ namespace Emberveil.EditorTools
         readonly List<Vector3> _normals = new List<Vector3>();
         readonly List<Color> _colors = new List<Color>();
         readonly List<int> _triangles = new List<int>();
+        readonly List<Vector2> _hang = new List<Vector2>();
         public Matrix4x4 Transform = Matrix4x4.identity;
         /// <summary>Darkens everything below this height, so shapes sit on the ground instead of floating. Zero turns it off.</summary>
         public float GroundShade;
+        /// <summary>Set while cloth is built: how far down from its hem a point hangs, 0 to 1. The wind moves it by that much.</summary>
+        public System.Func<Vector3, float> Hang;
 
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color)
         {
+            foreach (var p in new[] { a, b, c }) _hang.Add(new Vector2(0f, Hang == null ? 0f : Hang(p)));
             a = Transform.MultiplyPoint3x4(a); b = Transform.MultiplyPoint3x4(b); c = Transform.MultiplyPoint3x4(c);
             Vector3 n = Vector3.Cross(b - a, c - a).normalized;
             int i = _vertices.Count;
@@ -92,12 +96,21 @@ namespace Emberveil.EditorTools
             existing.SetVertices(mesh.vertices);
             existing.SetNormals(mesh.normals);
             if (mesh.colors.Length > 0) existing.SetColors(mesh.colors);
-            if (mesh.uv.Length > 0) existing.SetUVs(0, mesh.uv);
-            existing.SetTriangles(mesh.triangles, 0);
+            var uv = new List<Vector4>();
+            mesh.GetUVs(0, uv);
+            if (uv.Count > 0) existing.SetUVs(0, uv);
+            mesh.GetUVs(1, uv);
+            if (uv.Count > 0) existing.SetUVs(1, uv);
+            if (mesh.tangents.Length > 0) existing.SetTangents(mesh.tangents);
+            existing.subMeshCount = mesh.subMeshCount;
+            for (int i = 0; i < mesh.subMeshCount; i++) existing.SetTriangles(mesh.GetTriangles(i), i);
             existing.RecalculateBounds();
             existing.name = name;
             UnityEditor.EditorUtility.SetDirty(existing);
         }
+
+        /// <summary>Forgets every shape, for kits that live as long as the Editor.</summary>
+        public void Clear() { _vertices.Clear(); _normals.Clear(); _colors.Clear(); _triangles.Clear(); _hang.Clear(); Transform = Matrix4x4.identity; }
 
         public Mesh Build(string name)
         {
@@ -107,6 +120,7 @@ namespace Emberveil.EditorTools
             mesh.SetNormals(_normals);
             mesh.SetColors(_colors);
             mesh.SetTriangles(_triangles, 0);
+            if (_hang.Exists(h => h.y > 0f)) mesh.SetUVs(0, _hang);
             mesh.RecalculateBounds();
             return mesh;
         }

@@ -39,7 +39,10 @@ namespace Emberveil.Sim
 
         readonly Dictionary<int, Unit> _byId = new Dictionary<int, Unit>();
         readonly SimRandom _random;
-        readonly float[] _campRespawnAt = new float[6];
+        /// <summary>The forest camps come first, then the boss and the shrine.</summary>
+        public static readonly int BossCamp = MapLayout.Camps.Length, ShrineCamp = BossCamp + 1;
+        readonly float[] _campRespawnAt = new float[ShrineCamp + 1];
+        readonly int[] _campLeft = new int[ShrineCamp + 1];
         readonly float[] _mightUntil = new float[2];
         readonly float[] _wardUntil = new float[2];
         int _nextId = 1, _tick, _wave;
@@ -62,9 +65,10 @@ namespace Emberveil.Sim
                 for (int i = 0; i < config.Teams[team].Length; i++) AddHero(team, config.Teams[team][i]);
             foreach (var hero in Heroes) hero.DamagedByHeroAt = NewTimes(Heroes.Count);
 
-            for (int i = 0; i < 4; i++) _campRespawnAt[i] = 25f;
-            _campRespawnAt[4] = 180f;
-            _campRespawnAt[5] = 120f;
+            for (int i = 0; i < BossCamp; i++) _campRespawnAt[i] = MapLayout.Camps[i].Kind == CampKind.Elder ? 50f : 25f;
+            _campRespawnAt[BossCamp] = 180f;
+            _campRespawnAt[ShrineCamp] = 120f;
+            SetUpSpots();
             SetUpBots();
             UpdateVision();
         }
@@ -102,6 +106,7 @@ namespace Emberveil.Sim
             TickProjectiles();
             TickZones();
             Separate();
+            TickSpots();
             if (_tick % 3 == 0) UpdateVision();
             RemoveDead();
         }
@@ -165,6 +170,8 @@ namespace Emberveil.Sim
             {
                 _shiftWarned = true;
                 Emit(SimEventType.BridgeWarning, index: 1 - Nav.Phase, value: ShiftWarning);
+                // The horn makes everyone think again.
+                foreach (var mind in _minds) mind.NextReview = Time;
             }
             if (Time < NextShiftAt) return;
 
@@ -174,6 +181,7 @@ namespace Emberveil.Sim
             foreach (var u in Units)
                 if (u.Alive && !Nav.IsWalkable(u.Position) && u.DashTime <= 0f) u.Position = Nav.NearestWalkable(u.Position);
             Emit(SimEventType.BridgeShift, index: Nav.Phase);
+            RaiseRunes();
         }
 
         void TickWaves()
@@ -201,7 +209,8 @@ namespace Emberveil.Sim
                     ? new Stats { Health = 270, Attack = 25, Armor = 3, Resist = 4, AttackSpeed = 0.8f, MoveSpeed = 4.1f }
                     : new Stats { Health = 850, Attack = 42, Armor = 24, Resist = 8, AttackSpeed = 0.65f, MoveSpeed = 4.1f };
             float growth = 1f + 0.11f * Time / 60f;
-            if (_mightUntil[team] > Time) growth *= 1.3f;
+            // Late in a match the boss's strength in the waves is meant to end it.
+            if (_mightUntil[team] > Time) growth *= Time > 480f ? 1.6f : 1.3f;
             stats.Health *= growth;
             stats.Attack *= growth;
 
@@ -210,7 +219,7 @@ namespace Emberveil.Sim
                 Team = team, Kind = UnitKind.Minion, Minion = type, Lane = lane, LanePath = path, Waypoint = 1, Stats = stats,
                 Radius = type == MinionType.Brute ? 0.75f : 0.5f, Ranged = type == MinionType.Archer,
                 AttackRange = type == MinionType.Archer ? 5.5f : 1.4f, Facing = forward,
-                Position = Nav.NearestWalkable(path[0] + forward * (6f - order * 1.1f)),
+                Position = Nav.NearestWalkable(path[0] + forward * (8.5f - order * 1.1f)),
             });
         }
 
@@ -220,24 +229,37 @@ namespace Emberveil.Sim
             {
                 if (Time < _campRespawnAt[i]) continue;
                 _campRespawnAt[i] = float.MaxValue;
-                UnitKind kind = i < 4 ? UnitKind.Camp : i == 4 ? UnitKind.Boss : UnitKind.Shrine;
-                Vec2 home = i < 4 ? MapLayout.Camps[i] : i == 4 ? MapLayout.BossPosition : MapLayout.ShrinePosition;
-                float growth = 1f + 0.08f * Time / 60f;
-                Stats stats = kind == UnitKind.Camp
-                    ? new Stats { Health = 900 * growth, Attack = 42 * growth, Armor = 14, Resist = 10, AttackSpeed = 0.7f, MoveSpeed = 4.4f }
-                    : kind == UnitKind.Shrine
-                        ? new Stats { Health = 1900 * growth, Attack = 75 * growth, Armor = 24, Resist = 24, AttackSpeed = 0.7f, MoveSpeed = 4.2f }
-                        : new Stats { Health = 4200 * growth, Attack = 125 * growth, Armor = 34, Resist = 34, AttackSpeed = 0.7f, MoveSpeed = 4f };
-                Add(new Unit
+                UnitKind kind = i < BossCamp ? UnitKind.Camp : i == BossCamp ? UnitKind.Boss : UnitKind.Shrine;
+                CampKind camp = i < BossCamp ? MapLayout.Camps[i].Kind : CampKind.Lone;
+                Vec2 home = i < BossCamp ? MapLayout.Camps[i].Center : i == BossCamp ? MapLayout.BossPosition : MapLayout.ShrinePosition;
+                _campLeft[i] = kind == UnitKind.Camp && camp == CampKind.Pack ? 2 : 1;
+                for (int n = 0; n < _campLeft[i]; n++)
                 {
-                    Team = Unit.Neutral, Kind = kind, CampIndex = i, Position = home, Home = home, Facing = new Vec2(0f, home.Y > 0f ? -1f : 1f),
-                    Stats = stats, Radius = kind == UnitKind.Boss ? 1.6f : kind == UnitKind.Shrine ? 1.2f : 0.9f,
-                    AttackRange = kind == UnitKind.Boss ? 3f : 2f,
-                });
+                    Vec2 at = _campLeft[i] == 1 ? home : home + new Vec2(0f, n == 0 ? 1.1f : -1.1f);
+                    Add(new Unit
+                    {
+                        Team = Unit.Neutral, Kind = kind, Camp = camp, CampIndex = i, Position = at, Home = at, Facing = new Vec2(0f, home.Y > 0f ? -1f : 1f),
+                        Stats = MonsterStats(kind, camp, 1f + 0.08f * Time / 60f),
+                        Radius = kind == UnitKind.Boss ? 1.6f : kind == UnitKind.Shrine ? 1.2f : camp == CampKind.Elder ? 1.1f : camp == CampKind.Lone ? 0.9f : 0.65f,
+                        AttackRange = kind == UnitKind.Boss ? 3f : 2f,
+                    });
+                }
             }
         }
 
-        /// <summary>Seconds until a camp returns (0-3 forest, 4 boss, 5 shrine), or 0 while it is alive.</summary>
+        static Stats MonsterStats(UnitKind kind, CampKind camp, float growth)
+        {
+            switch (kind)
+            {
+                case UnitKind.Boss: return new Stats { Health = 4200 * growth, Attack = 125 * growth, Armor = 34, Resist = 34, AttackSpeed = 0.7f, MoveSpeed = 4f };
+                case UnitKind.Shrine: return new Stats { Health = 1900 * growth, Attack = 75 * growth, Armor = 24, Resist = 24, AttackSpeed = 0.7f, MoveSpeed = 4.2f };
+            }
+            return camp == CampKind.Pack ? new Stats { Health = 430 * growth, Attack = 24 * growth, Armor = 8, Resist = 6, AttackSpeed = 0.75f, MoveSpeed = 4.8f }
+                : camp == CampKind.Lone ? new Stats { Health = 900 * growth, Attack = 42 * growth, Armor = 14, Resist = 10, AttackSpeed = 0.7f, MoveSpeed = 4.4f }
+                : new Stats { Health = 1450 * growth, Attack = 62 * growth, Armor = 20, Resist = 16, AttackSpeed = 0.7f, MoveSpeed = 4.2f };
+        }
+
+        /// <summary>Seconds until a camp returns, or 0 while it is alive.</summary>
         public float CampRespawnIn(int index) =>
             _campRespawnAt[index] == float.MaxValue ? 0f : Math.Max(0f, _campRespawnAt[index] - Time);
 

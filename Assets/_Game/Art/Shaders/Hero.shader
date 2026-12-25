@@ -105,7 +105,8 @@ Shader "Emberveil/Hero"
                 color = lerp(color, _Flash.rgb, _Flash.a * (0.35h + 0.65h * edge));
                 if (_Dissolve > 0.001)
                     color += half3(3.0h, 1.3h, 0.4h) * step(EvNoise(i.positionWS.xz * 5.0 + i.positionWS.y * 4.0), _Dissolve + 0.07);
-                return half4(ApplyHaze(color, i.positionWS), 1);
+                // Whoever is drawn is seen, so fog never lies on a body.
+                return half4(ClearHaze(color, i.positionWS), 1);
             }
             ENDHLSL
         }

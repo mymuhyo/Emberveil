@@ -28,11 +28,15 @@ Shader "Emberveil/Stylized"
             half _Rim, _Dissolve, _Wind, _VertexTint, _Mark, _Veil;
         CBUFFER_END
 
-        float3 Sway(float3 positionWS, float heightOS)
+        // Cloth follows the same gusts as grass and leaves. <hang> runs from 0 at the hem that holds it to 1 at its free end.
+        float3 Sway(float3 positionWS, float hang)
         {
-            float t = _Time.y * 1.6 + positionWS.x * 0.35 + positionWS.z * 0.27;
-            float amount = _Wind * heightOS * heightOS * 0.02;
-            positionWS.xz += float2(sin(t), cos(t * 0.8)) * amount;
+            if (_Wind <= 0.0) return positionWS;
+            float t = _Time.y, gust = EvNoise(positionWS.xz * 0.11 - t * float2(0.55, 0.32));
+            float wave = sin(t * 3.4 - hang * 3.6 + positionWS.x * 1.9 + positionWS.z * 1.4);
+            float2 push = float2(0.75, -0.35) * (gust * 0.55 - 0.05) + float2(0.55, 0.85) * wave * (0.10 + 0.34 * gust);
+            positionWS.xz += push * (_Wind * hang * (0.35 + 0.65 * hang) * 0.42);
+            positionWS.y += dot(push, push) * _Wind * hang * 0.10;
             return positionWS;
         }
 
@@ -64,7 +68,7 @@ Shader "Emberveil/Stylized"
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
-                o.positionWS = Sway(TransformObjectToWorld(v.positionOS.xyz), max(0, v.positionOS.y));
+                o.positionWS = Sway(TransformObjectToWorld(v.positionOS.xyz), v.uv.y);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
@@ -112,13 +116,13 @@ Shader "Emberveil/Stylized"
             #pragma fragment Frag
             #pragma multi_compile_instancing
             float3 _LightDirection;
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
             Varyings Vert(Attributes v)
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                o.positionWS = Sway(TransformObjectToWorld(v.positionOS.xyz), max(0, v.positionOS.y));
+                o.positionWS = Sway(TransformObjectToWorld(v.positionOS.xyz), v.uv.y);
                 float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(o.positionWS, normalWS, _LightDirection)));
                 return o;
@@ -136,13 +140,13 @@ Shader "Emberveil/Stylized"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
-            struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
             Varyings Vert(Attributes v)
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                o.positionWS = Sway(TransformObjectToWorld(v.positionOS.xyz), max(0, v.positionOS.y));
+                o.positionWS = Sway(TransformObjectToWorld(v.positionOS.xyz), v.uv.y);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 return o;
             }

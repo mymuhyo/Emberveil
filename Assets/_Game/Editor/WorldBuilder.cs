@@ -11,11 +11,11 @@ using UnityEngine.Rendering.Universal;
 namespace Emberveil.EditorTools
 {
     /// <summary>Generates the arena scene from <see cref="MapLayout"/>, so visuals always match the walkable map.</summary>
-    public static class WorldBuilder
+    public static partial class WorldBuilder
     {
         const string Art = "Assets/_Game/Art/", Generated = Art + "Generated/", Prefabs = "Assets/_Game/Resources/World/";
         public const string ScenePath = "Assets/_Game/Scenes/Arena.unity";
-        const float Rim = 0.8f, Chunk = 32f, NatureChunk = 14f;
+        const float Rim = 0.8f, MawRim = 0.45f, Chunk = 32f;
 
         [MenuItem("Emberveil/Build Arena Scene")]
         public static void Build()
@@ -27,12 +27,25 @@ namespace Emberveil.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var world = new GameObject("World").transform;
+            BakeControl();
             BuildStructures();
+            BuildScenery(world);
+            BuildFloors(world);
+            BakeShade();
             BuildGround(world);
+            BuildWater(world);
             BuildClouds(world);
             BuildHorizon(world);
             BuildBridges(world);
-            BuildNature(world);
+            BuildGates(world);
+            BuildBaseGates(world);
+            BuildSpots(world);
+            BuildDressing(world);
+            BuildBirds(world);
+            BuildMaw(world);
+            BuildMist(world);
+            BuildMotes(world);
+            BuildIslets(world);
             BuildLanterns(world);
             BuildFlowers(world);
             BuildLight(world);
@@ -47,7 +60,15 @@ namespace Emberveil.EditorTools
 
         /// <summary>Distance to the visible edge: slightly wider than the walkable area, with a ragged outline.</summary>
         static float Edge(Vector2 p) =>
-            MapLayout.DistanceToIsles(new Vec2(p.x, p.y)) - Rim - 0.55f * (Mathf.PerlinNoise(p.x * 0.28f + 90f, p.y * 0.28f + 40f) - 0.35f);
+            MapLayout.DistanceToEdge(new Vec2(p.x, p.y)) - (AtMaw(p) ? MawRim : Rim) - 0.55f * (Mathf.PerlinNoise(p.x * 0.28f + 90f, p.y * 0.28f + 40f) - 0.35f);
+
+        /// <summary>True on the boss island, over its chasm and on the banks around it.</summary>
+        static bool AtMaw(Vector2 p) => Vector2.Distance(p, new Vector2(MapLayout.BossPosition.X, MapLayout.BossPosition.Y)) < 14f;
+
+        /// <summary>A point on the ground of the map, or this far above it.</summary>
+        static Vector3 Ground(Vector2 p, float above = 0f) => new Vector3(p.x, GroundHeight.At(p.x, p.y) + above, p.y);
+
+        static bool IsFloor(Vector2 p) => MapLayout.IsGround(new Vec2(p.x, p.y), 0) || MapLayout.IsGround(new Vec2(p.x, p.y), 1);
 
         static Vector2 Outward(Vector2 p)
         {
@@ -60,10 +81,9 @@ namespace Emberveil.EditorTools
         {
             Material material = Material("Ground", "Emberveil/Ground", m =>
             {
-                m.SetColor("_Grass", Palette.Grass); m.SetColor("_GrassDeep", Palette.GrassDeep); m.SetColor("_Path", Palette.Path);
-                m.SetColor("_PathEdge", Palette.PathEdge); m.SetColor("_Plaza", Palette.Plaza); m.SetColor("_Cliff", Palette.Cliff); m.SetColor("_CliffDeep", Palette.CliffDeep);
-                m.SetColor("_Dawn", Palette.Dawn); m.SetColor("_Dusk", Palette.Dusk);
-                m.SetTexture("_Detail", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/ground.png"));
+                m.SetFloat("_BaseX", MapLayout.BasePosition(1).X);
+                m.SetVector("_Lairs", new Vector4(MapLayout.BossPosition.Y, MapLayout.ShrinePosition.Y, 6.7f, 4.9f));
+                m.SetTexture("_Control", AssetDatabase.LoadAssetAtPath<Texture2D>(ControlPath));
             });
             var root = Child(world, "Ground");
             int index = 0;
@@ -90,9 +110,9 @@ namespace Emberveil.EditorTools
             {
                 if (shared.TryGetValue(p, out int existing)) return existing;
                 shared[p] = vertices.Count;
-                vertices.Add(new Vector3(p.x, 0f, p.y));
-                normals.Add(Vector3.up);
-                colors.Add(Masks(p));
+                vertices.Add(Ground(p));
+                normals.Add(new Vector3(GroundHeight.At(p.x - 0.5f, p.y) - GroundHeight.At(p.x + 0.5f, p.y), 1f, GroundHeight.At(p.x, p.y - 0.5f) - GroundHeight.At(p.x, p.y + 0.5f)).normalized);
+                colors.Add(Color.clear);
                 return vertices.Count - 1;
             }
 
@@ -135,48 +155,39 @@ namespace Emberveil.EditorTools
         /// <summary>A strip of hanging rock below one piece of the outline, narrowing as it goes down.</summary>
         static void Cliff(Vector2 a, Vector2 b, List<Vector3> vertices, List<Vector3> normals, List<Color> colors, List<int> triangles)
         {
-            float[] depth = { 0f, 0.5f, 2.4f, 5.5f, 10f }, inset = { 0f, -0.18f, 0.35f, 1.6f, 4f };
-            Vector2 middle = (a + b) * 0.5f, outward = Outward(middle);
+            Vector2 outward = Outward((a + b) * 0.5f);
             // Keep the strip facing outward whichever way the outline was cut.
             if (Vector2.Dot(new Vector2(b.y - a.y, a.x - b.x), outward) < 0f) (a, b) = (b, a);
-
-            for (int ring = 0; ring + 1 < depth.Length; ring++)
+            int first = vertices.Count;
+            for (int ring = 0; ring < CliffDepth.Length; ring++)
+                foreach (Vector2 p in new[] { a, b })
+                {
+                    float depth = CliffDepth[ring];
+                    Vector2 side = Outward(p), along = new Vector2(-side.y, side.x) * 0.25f;
+                    Vector3 across = Hang(p + along, depth) - Hang(p - along, depth), down = Hang(p, depth + 0.2f) - Hang(p, Mathf.Max(0f, depth - 0.2f));
+                    Vector3 normal = Vector3.Cross(across, down).normalized;
+                    if (Vector3.Dot(normal, new Vector3(side.x, 0f, side.y)) < 0f) normal = -normal;
+                    vertices.Add(Hang(p, depth)); normals.Add(normal); colors.Add(new Color(0f, 0f, 0f, depth / 11f));
+                }
+            Vector3 face = Vector3.Cross(vertices[first + 1] - vertices[first], vertices[first + 2] - vertices[first]);
+            bool flip = Vector3.Dot(face, new Vector3(outward.x, 0f, outward.y)) < 0f;
+            for (int ring = 0; ring + 1 < CliffDepth.Length; ring++)
             {
-                Vector3 a0 = Hang(a, depth[ring], inset[ring]), b0 = Hang(b, depth[ring], inset[ring]);
-                Vector3 a1 = Hang(a, depth[ring + 1], inset[ring + 1]), b1 = Hang(b, depth[ring + 1], inset[ring + 1]);
-                Vector3 normal = Vector3.Cross(b0 - a0, a1 - a0).normalized;
-                if (Vector3.Dot(normal, new Vector3(outward.x, 0f, outward.y)) < 0f) { normal = -normal; (a0, b0) = (b0, a0); (a1, b1) = (b1, a1); }
-                int i = vertices.Count;
-                vertices.Add(a0); vertices.Add(b0); vertices.Add(a1); vertices.Add(b1);
-                for (int k = 0; k < 4; k++) { normals.Add(normal); colors.Add(new Color(0f, 0f, 0f, (ring + (k > 1 ? 1f : 0f)) / 4f)); }
-                triangles.AddRange(new[] { i, i + 1, i + 2, i + 1, i + 3, i + 2 });
+                int i = first + ring * 2;
+                triangles.AddRange(flip ? new[] { i, i + 2, i + 1, i + 1, i + 2, i + 3 } : new[] { i, i + 1, i + 2, i + 1, i + 3, i + 2 });
             }
         }
 
-        static Vector3 Hang(Vector2 p, float depth, float inset)
-        {
-            float rough = depth < 0.1f ? 0f : (Mathf.PerlinNoise(p.x * 0.55f + depth, p.y * 0.55f + 7f) - 0.5f) * (0.5f + depth * 0.28f);
-            Vector2 q = p - Outward(p) * (inset + rough);
-            return new Vector3(q.x, -depth * (0.8f + 0.5f * Mathf.PerlinNoise(p.x * 0.2f, p.y * 0.2f + 3f)), q.y);
-        }
+        static readonly float[] CliffDepth = { 0f, 0.14f, 0.55f, 1.1f, 1.8f, 2.8f, 4.2f, 6.4f, 11f };
 
-        static Color Masks(Vector2 p)
+        /// <summary>A point on the face of the cliff. Rough columns stand side by side and break off at different depths.</summary>
+        static Vector3 Hang(Vector2 p, float depth)
         {
-            var v = new Vec2(p.x, p.y);
-            float lane = float.MaxValue;
-            for (int i = 0; i < MapLayout.LaneCount; i++) lane = Mathf.Min(lane, MapLayout.DistanceToLane(v, i));
-            float path = Mathf.InverseLerp(4.6f, 2f, lane);
-            foreach (var isle in MapLayout.Isles) path = Mathf.Max(path, 0.75f * Mathf.InverseLerp(4.2f, 2.2f, Vec2.Distance(v, isle.Center)));
-
-            float plaza = 0f;
-            for (int team = 0; team < 2; team++)
-            {
-                plaza = Mathf.Max(plaza, Mathf.InverseLerp(13.5f, 11.5f, Vec2.Distance(v, MapLayout.Mirror(new Vec2(-62f, 0f), team))));
-                for (int l = 0; l < MapLayout.LaneCount; l++)
-                    for (int tier = 0; tier < 2; tier++)
-                        plaza = Mathf.Max(plaza, Mathf.InverseLerp(3.4f, 2.4f, Vec2.Distance(v, MapLayout.TowerPosition(team, l, tier))));
-            }
-            return new Color(path, plaza, Mathf.InverseLerp(-1.3f, 0f, Edge(p)), 0f);
+            float grow = Mathf.SmoothStep(0f, 1f, depth / 1.2f);
+            float column = Mathf.PerlinNoise(p.x * 0.62f + 40f, p.y * 0.62f + 7f), broken = Mathf.PerlinNoise(p.x * 0.45f + 3f, p.y * 0.45f + 80f + Mathf.Floor(depth * 0.55f) * 3.7f), fine = Mathf.PerlinNoise(p.x * 1.7f + depth * 0.9f, p.y * 1.7f + 11f);
+            float inset = -0.16f * Mathf.InverseLerp(0f, 0.14f, depth) + grow * ((Mathf.SmoothStep(0.3f, 0.7f, column) - 0.45f) * 0.9f + (broken - 0.5f) * (0.5f + depth * 0.16f) + (fine - 0.5f) * 0.35f) + depth * depth * 0.034f + depth * 0.05f;
+            Vector2 q = p - Outward(p) * inset;
+            return new Vector3(q.x, GroundHeight.At(p.x, p.y) - depth, q.y);
         }
 
         // ---- Sky, bridges, light -----------------------------------------------------------
@@ -185,12 +196,7 @@ namespace Emberveil.EditorTools
         {
             var plane = new MeshKit();
             plane.Quad(new Vector3(-220, 0, -160), new Vector3(-220, 0, 200), new Vector3(220, 0, 200), new Vector3(220, 0, -160), Color.white);
-            var clouds = Spawn(world, "Cloud Sea", Save(plane.Build("clouds"), "clouds"), Material("Clouds", "Emberveil/CloudSea", m =>
-            {
-                m.SetTexture("_Map", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/clouds.png"));
-                m.SetColor("_Light", Palette.CloudLight); m.SetColor("_Middle", Palette.CloudMiddle); m.SetColor("_Dark", Palette.CloudDark); m.SetColor("_Deep", Palette.CloudDeep);
-                m.SetFloat("_Scale", 0.0125f); m.SetFloat("_Speed", 0.0035f);
-            }), false);
+            var clouds = Spawn(world, "Cloud Sea", Save(plane.Build("clouds"), "clouds"), Material("Clouds", "Emberveil/CloudSea", _ => { }), false);
             clouds.transform.position = new Vector3(0f, -15f, 0f);
         }
 
@@ -204,7 +210,7 @@ namespace Emberveil.EditorTools
                 foreach (var band in bands)
                 {
                     float a = Mathf.Lerp(-20f, 200f, i / (float)sides) * Mathf.Deg2Rad;
-                    points.Add(new Vector3(Mathf.Cos(a) * 125f, band.Y, Mathf.Sin(a) * 90f));
+                    points.Add(new Vector3(Mathf.Cos(a) * 150f, band.Y, Mathf.Sin(a) * 140f));
                     colors.Add(band.Color.linear);
                 }
             for (int i = 0; i < sides; i++)
@@ -219,54 +225,100 @@ namespace Emberveil.EditorTools
             Spawn(world, "Horizon", Save(mesh, "horizon"), Material("Horizon", "Emberveil/Sky", _ => { }), false).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
+        /// <summary>Bridges that follow the tide: rows of rune stones that float in place and drop away when their time is over.</summary>
         static void BuildBridges(Transform world)
         {
             var root = Child(world, "Bridges");
-            Material wood = VertexMaterial("Bridge", Color.white, 0.3f), rune = VertexMaterial("BridgeRune", Color.white, 0.3f, Palette.Frost * 0.55f);
-            var plankKit = new MeshKit();
-            plankKit.Box(new Vector3(0f, -0.12f, 0f), new Vector3(MapLayout.BridgeHalfWidth * 2f, 0.24f, 0.82f), new Color(0.62f, 0.45f, 0.36f));
-            foreach (float x in new[] { -1f, 1f }) plankKit.Box(new Vector3(x * (MapLayout.BridgeHalfWidth - 0.12f), 0.08f, 0f), new Vector3(0.3f, 0.3f, 0.9f), new Color(0.45f, 0.33f, 0.36f));
-            Mesh plank = Save(plankKit.Build("plank"), "plank");
-
-            // Shifting bridges are slabs of dark sky-stone with a glowing seam and crystal posts along both sides.
-            Color skyStone = new Color(0.27f, 0.30f, 0.56f), seam = new Color(0.62f, 0.95f, 1f);
-            var slabKit = new MeshKit();
-            slabKit.Box(new Vector3(0f, -0.16f, 0f), new Vector3(MapLayout.BridgeHalfWidth * 2f, 0.32f, 0.72f), skyStone);
-            var glowKit = new MeshKit();
-            foreach (float x in new[] { -1f, 1f })
-            {
-                glowKit.Box(new Vector3(x * MapLayout.BridgeHalfWidth * 0.62f, 0.005f, 0f), new Vector3(0.12f, 0.03f, 0.72f), seam);
-                glowKit.Transform = Matrix4x4.Translate(new Vector3(x * (MapLayout.BridgeHalfWidth - 0.16f), 0f, 0f));
-                glowKit.Crystal(5, 0.17f, 0f, 0.35f, 0.85f, seam);
-                glowKit.Transform = Matrix4x4.identity;
-            }
-            glowKit.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, 45f, 0f));
-            glowKit.Box(new Vector3(0f, 0.005f, 0f), new Vector3(0.3f, 0.03f, 0.3f), seam);
-            Mesh slab = Save(slabKit.Build("slab"), "slab"), slabGlow = Save(glowKit.Build("slab_glow"), "slab_glow");
-
+            Material stone = RockMaterial(), rune = VertexMaterial("BridgeRune", Color.white, 0.3f, Palette.Frost * 0.85f);
+            var rows = new[] { RuneRow(0), RuneRow(1), RuneRow(2), RuneRow(3) };
             foreach (var bridge in MapLayout.Bridges)
             {
+                if (bridge.Phase < 0) continue;
                 Vector3 a = At(bridge.Span.A), b = At(bridge.Span.B);
                 // Trim to the parts that hang over the gap, plus a little overlap at each end.
                 Vector3 direction = (b - a).normalized;
-                while (Edge(new Vector2(a.x, a.z)) < -0.5f && Vector3.Distance(a, b) > 1f) a += direction * 0.2f;
-                while (Edge(new Vector2(b.x, b.z)) < -0.5f && Vector3.Distance(a, b) > 1f) b -= direction * 0.2f;
+                while (Edge(new Vector2(a.x, a.z)) < -0.3f && Vector3.Distance(a, b) > 1f) a += direction * 0.2f;
+                while (Edge(new Vector2(b.x, b.z)) < -0.3f && Vector3.Distance(a, b) > 1f) b -= direction * 0.2f;
 
-                var go = Child(root, bridge.Phase < 0 ? "Bridge" : "Shifting Bridge " + bridge.Phase);
+                var go = Child(root, "Shifting Bridge " + bridge.Phase);
                 go.position = a;
                 go.rotation = Quaternion.LookRotation(direction);
-                int count = Mathf.Max(2, Mathf.CeilToInt(Vector3.Distance(a, b) / 0.92f));
+                int count = Mathf.Max(2, Mathf.RoundToInt(Vector3.Distance(a, b) / 1.27f));
                 var planks = new Transform[count];
                 for (int i = 0; i < count; i++)
                 {
-                    planks[i] = Spawn(go, "Plank", bridge.Phase < 0 ? plank : slab, wood, bridge.Phase < 0).transform;
-                    if (bridge.Phase >= 0) Spawn(planks[i], "Glow", slabGlow, rune, false);
-                    planks[i].localPosition = new Vector3(0f, 0.04f, (i + 0.5f) * Vector3.Distance(a, b) / count);
+                    var row = rows[i % rows.Length];
+                    planks[i] = Spawn(go, "Stones", row.Stone, stone, false).transform;
+                    Spawn(planks[i], "Glow", row.Glow, rune, false).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                    // Each row lies at the height the rules give it, so a bridge can climb.
+                    Vector3 at = Vector3.Lerp(a, b, (i + 0.5f) / count);
+                    planks[i].position = Ground(new Vector2(at.x, at.z), 0.04f);
                 }
-                if (bridge.Phase < 0) continue;
                 var view = go.gameObject.AddComponent<BridgeView>();
                 view.phase = bridge.Phase;
                 view.SetPlanks(planks);
+            }
+        }
+
+        // ---- Walls, ledges and gates -------------------------------------------------------
+
+        static readonly Color RuneStone = new Color(0.60f, 0.70f, 1.0f), BronzeTint = new Color(0.40f, 0.215f, 0.085f), Seam = new Color(0.30f, 0.86f, 1f);
+
+        /// <summary>Slabs of the same glowing sky-stone as the shifting bridges, so everything the tide moves looks alike.</summary>
+        static void BuildGates(Transform world)
+        {
+            var root = Child(world, "Gates");
+            Material stone = RockMaterial(), rune = VertexMaterial("BridgeRune", Color.white, 0.3f, Palette.Frost * 0.85f);
+            const float opening = MapLayout.BridgeHalfWidth + 0.15f, height = MapLayout.WallHeight - 0.1f;
+            const int count = 4;
+            float width = opening * 2f / count;
+            PropMesh slab = new PropMesh(), posts = new PropMesh();
+            MeshKit glow = new MeshKit(), lights = new MeshKit();
+            _random = new System.Random(8);
+            slab.Block(Matrix4x4.Translate(new Vector3(0f, height * 0.5f - 0.15f, 0f)), new Vector3(0.86f, height + 0.3f, width - 0.05f), 0.10f, 4, RuneStone, 0f, PropMesh.Slab);
+            slab.Block(Matrix4x4.Translate(new Vector3(0f, height + 0.04f, 0f)), new Vector3(1.0f, 0.2f, width - 0.12f), 0.06f, 2, RuneStone * 1.1f, 0.1f, PropMesh.Slab);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                glow.Box(new Vector3(side * 0.44f, height * 0.5f, 0f), new Vector3(0.03f, height * 0.42f, 0.07f), Seam);
+                foreach (float turn in new[] { 45f, -45f })
+                {
+                    glow.Transform = Matrix4x4.TRS(new Vector3(side * 0.44f, height * 0.5f, 0f), Quaternion.Euler(turn, 0f, 0f), Vector3.one);
+                    glow.Box(new Vector3(0f, 0.13f, 0.13f), new Vector3(0.03f, 0.3f, 0.05f), Seam); glow.Box(new Vector3(0f, -0.13f, -0.13f), new Vector3(0.03f, 0.3f, 0.05f), Seam);
+                }
+                glow.Transform = Matrix4x4.identity;
+                float z = side * (opening + 0.35f);
+                posts.Column(new Vector3(0f, 0.42f, z), 0.86f, 1.7f, 0.9f, 6, 0f, PaleStone * 0.9f, PropMesh.Masonry, 0.4f);
+                posts.Column(new Vector3(0f, MapLayout.WallHeight + 0.05f, z), 0.64f, 1.5f, 1.4f, 6, 0f, RuneStone, PropMesh.Slab, 0f);
+                posts.Column(new Vector3(0f, MapLayout.WallHeight + 0.24f, z), 0.72f, 1.6f, 0.2f, 6, 0f, PaleStone * 1.05f, PropMesh.Slab, 0.2f);
+                for (int k = 0; k < 3; k++)
+                {
+                    float a = (k * 120f + 30f) * Mathf.Deg2Rad;
+                    posts.Block(Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * 0.44f, MapLayout.WallHeight + 0.42f, z + Mathf.Sin(a) * 0.44f), Quaternion.Euler(0f, 90f - a * Mathf.Rad2Deg, 0f) * Quaternion.Euler(-16f, 0f, 0f), Vector3.one), new Vector3(0.17f, 0.62f, 0.14f), 0.04f, k, BronzeTint, PropMesh.Bronze, PropMesh.Slab);
+                }
+                lights.Transform = Matrix4x4.Translate(new Vector3(0f, 0f, z));
+                lights.Crystal(5, 0.26f, MapLayout.WallHeight + 0.2f, MapLayout.WallHeight + 0.55f, MapLayout.WallHeight + 1.15f, Seam);
+            }
+            Mesh slabMesh = Save(slab.Build("gate_slab"), "gate_slab"), glowMesh = Save(glow.Build("gate_glow"), "gate_glow");
+            Mesh postMesh = Save(posts.Build("gate_posts"), "gate_posts"), lightMesh = Save(lights.Build("gate_lights"), "gate_lights");
+            foreach (var gate in MapLayout.Gates)
+            {
+                Vector3 a = At(gate.Span.A), b = At(gate.Span.B), middle = (a + b) * 0.5f;
+                var go = Child(root, "Gate " + gate.Phase);
+                go.position = Ground(new Vector2(middle.x, middle.z));
+                go.rotation = Quaternion.LookRotation(b - a);
+                Spawn(go, "Posts", postMesh, stone, true);
+                Spawn(go, "Lights", lightMesh, rune, true);
+                var slabs = new Transform[count];
+                for (int i = 0; i < count; i++)
+                {
+                    slabs[i] = Spawn(go, "Slab", slabMesh, stone, false).transform;
+                    Spawn(slabs[i], "Glow", glowMesh, rune, false);
+                    slabs[i].localPosition = new Vector3(0f, 0f, -opening + (i + 0.5f) * width);
+                }
+                var view = go.gameObject.AddComponent<BridgeView>();
+                view.phase = gate.Phase;
+                view.gate = true;
+                view.SetPlanks(slabs);
             }
         }
 
@@ -275,9 +327,7 @@ namespace Emberveil.EditorTools
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.transform.SetParent(world);
             sun.type = LightType.Directional;
-            sun.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
-            sun.color = Palette.Sun;
-            sun.intensity = 1.25f;
+            sun.transform.rotation = Quaternion.Euler(SunTurn);
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 1f;
             RenderSettings.sun = sun;
@@ -286,7 +336,8 @@ namespace Emberveil.EditorTools
             RenderSettings.skybox = null;
             var look = new GameObject("Look").AddComponent<WorldLook>();
             look.transform.SetParent(world);
-            look.Use(AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/clouds.png"));
+            look.Use(sun, AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/clouds.png"), AssetDatabase.LoadAssetAtPath<Texture2DArray>(Art + "Textures/terrain_color.png"), AssetDatabase.LoadAssetAtPath<Texture2DArray>(Art + "Textures/terrain_normal.png"),
+                AssetDatabase.LoadAssetAtPath<Texture2D>(ShadePath), AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/water.png"));
 
             string path = Generated + "ArenaVolume.asset";
             AssetDatabase.DeleteAsset(path);
@@ -297,7 +348,7 @@ namespace Emberveil.EditorTools
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.Neutral);
             var grade = profile.Add<ColorAdjustments>(true);
-            grade.postExposure.Override(0.16f); grade.contrast.Override(18f); grade.saturation.Override(14f);
+            grade.postExposure.Override(0.16f); grade.contrast.Override(14f); grade.saturation.Override(6f);
             var vignette = profile.Add<Vignette>(true);
             vignette.color.Override(Palette.Ink); vignette.intensity.Override(0.24f); vignette.smoothness.Override(0.5f);
             foreach (var component in profile.components) AssetDatabase.AddObjectToAsset(component, profile);
@@ -318,117 +369,29 @@ namespace Emberveil.EditorTools
             data.renderPostProcessing = true;
         }
 
-        // ---- Nature ------------------------------------------------------------------------
-
-        static void BuildNature(Transform world)
-        {
-            var random = new System.Random(7);
-            float Next(float a, float b) => a + (float)random.NextDouble() * (b - a);
-            var chunks = new Dictionary<(Vector2Int Cell, bool Grass), List<CombineInstance>>();
-            var cache = new Dictionary<string, MeshFilter>();
-
-            // Colour variants live in neighbouring columns of the foliage texture: moss, teal, blossom, amber, violet.
-            var tints = new Dictionary<(Mesh, int), Mesh>();
-            Mesh Tinted(Mesh mesh, int column)
-            {
-                if (column == 0) return mesh;
-                if (tints.TryGetValue((mesh, column), out var made)) return made;
-                made = Object.Instantiate(mesh);
-                made.uv = mesh.uv.Select(uv => uv + new Vector2(column / 8f, 0f)).ToArray();
-                return tints[(mesh, column)] = made;
-            }
-
-            void Place(string model, Vector2 p, float y, float scale)
-            {
-                // Each part of the map leans toward its own season: blossom by Dawn's base, amber by Dusk's.
-                float mood = Mathf.PerlinNoise(p.x * 0.05f + 11f, p.y * 0.05f + 5f) + p.x * 0.0035f;
-                bool tree = model.StartsWith("Tree"), bush = model.StartsWith("Bush");
-                int column = tree ? (mood < 0.34f ? 2 : mood > 0.66f ? 3 : random.Next(2)) : bush ? (random.Next(14) == 0 ? (mood < 0.5f ? 2 : 3) : random.Next(2)) : 0;
-                if (!cache.TryGetValue(model, out var filter))
-                    cache[model] = filter = AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}Models/Nature/{model}_Color1.fbx").GetComponentInChildren<MeshFilter>();
-                var key = (new Vector2Int(Mathf.FloorToInt(p.x / NatureChunk), Mathf.FloorToInt(p.y / NatureChunk)), model.StartsWith("Grass"));
-                if (!chunks.TryGetValue(key, out var list)) chunks[key] = list = new List<CombineInstance>();
-                var matrix = Matrix4x4.TRS(new Vector3(p.x, y, p.y), Quaternion.Euler(0f, Next(0f, 360f), 0f), Vector3.one * scale);
-                list.Add(new CombineInstance { mesh = Tinted(filter.sharedMesh, column), transform = matrix * filter.transform.localToWorldMatrix });
-            }
-            string Pick(params string[] names) => names[random.Next(names.Length)];
-
-            bool NearBrush(Vector2 p, float margin) => MapLayout.Brush.Any(b => Vec2.Distance(b.Center, new Vec2(p.x, p.y)) < b.Radius + margin);
-            bool NearBridge(Vector2 p) => MapLayout.Bridges.Any(b => Vec2.DistanceToSegment(new Vec2(p.x, p.y), b.Span.A, b.Span.B) < 3.6f);
-
-            // Props stand on the unwalkable rim, taller ones behind the action (north side) so they never hide it.
-            for (int attempt = 0; attempt < 9000; attempt++)
-            {
-                var p = new Vector2(Next(-80f, 80f), Next(-44f, 44f));
-                float edge = Edge(p);
-                if (edge > -0.15f || edge < -1.05f || NearBridge(p) || NearBrush(p, 1.6f)) continue;
-                bool behind = Outward(p).y > 0.35f;
-                double roll = random.NextDouble();
-                if (roll < 0.10 && behind) Place(Pick("Tree_1_A", "Tree_1_B", "Tree_3_A", "Tree_3_B", "Tree_3_C", "Tree_1_C"), p, -0.05f, Next(0.75f, 1.1f));
-                else if (roll < 0.34) Place(Pick("Rock_3_A", "Rock_3_E", "Rock_3_G", "Rock_3_J", "Rock_3_K", "Rock_3_L"), p, -0.1f, Next(0.7f, 1.5f));
-                else if (roll < 0.62) Place(Pick("Bush_1_C", "Bush_1_D", "Bush_1_E", "Bush_1_F", "Bush_1_G", "Bush_3_B"), p, -0.03f, Next(0.6f, 1.05f));
-                else if (roll < 0.95) Place(Pick("Grass_1_A", "Grass_1_B", "Grass_2_A", "Grass_2_B"), p, 0f, Next(0.7f, 1.2f));
-            }
-
-            // Tall reeds fill every brush patch to its edge, and nothing else in the arena looks like them.
-            foreach (var patch in MapLayout.Brush)
-                for (int i = 0; i < 210; i++)
-                {
-                    float angle = Next(0f, Mathf.PI * 2f), r = Mathf.Sqrt((float)random.NextDouble()) * patch.Radius;
-                    var p = new Vector2(patch.Center.X + Mathf.Cos(angle) * r, patch.Center.Y + Mathf.Sin(angle) * r);
-                    if (Edge(p) < -0.1f) Place(Pick("Grass_1_B", "Grass_2_B", "Grass_1_C"), p, 0f, Next(2.1f, 2.9f));
-                }
-
-            // Small grass tufts on open ground, away from the lanes.
-            for (int i = 0; i < 1500; i++)
-            {
-                var p = new Vector2(Next(-78f, 78f), Next(-42f, 42f));
-                Color mask = Masks(p);
-                if (Edge(p) < -1.2f && mask.r < 0.2f && mask.g < 0.2f) Place(Pick("Grass_1_A", "Grass_2_A", "Grass_1_B"), p, 0f, Next(0.45f, 0.8f));
-            }
-
-            var islets = BuildIslets(world, (model, p, y, s) => Place(model, p, y, s), Next);
-            Material material = Material("Nature", "Emberveil/Stylized", m =>
-            {
-                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Textures/foliage.png"));
-                m.SetFloat("_Wind", 0.35f); m.SetFloat("_Rim", 0.3f); m.SetColor("_BaseColor", Color.white);
-            });
-            var root = Child(world, "Nature");
-            int index = 0;
-            foreach (var (key, chunk) in chunks)
-            {
-                var mesh = new Mesh { name = "Nature", indexFormat = IndexFormat.UInt32 };
-                mesh.CombineMeshes(chunk.ToArray(), true, true);
-                mesh.uv2 = null; mesh.tangents = null; mesh.colors = null;
-                var piece = Spawn(root, "Nature " + index, Save(mesh, "nature_" + index), material, true);
-                // Grass is too fine for its shadow to read, and drawing it twice is costly on a phone.
-                if (key.Grass) piece.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                index++;
-            }
-        }
-
         /// <summary>Small unreachable islands drifting around the arena, for depth.</summary>
-        static Transform BuildIslets(Transform world, System.Action<string, Vector2, float, float> place, System.Func<float, float, float> next)
+        static void BuildIslets(Transform world)
         {
-            var kit = new MeshKit();
-            var spots = new List<Vector3>();
-            for (int attempt = 0; attempt < 600 && spots.Count < 26; attempt++)
+            _random = new System.Random(5);
+            PropMesh rock = new PropMesh(), leaves = new PropMesh();
+            var stones = _stone; var bushes = _leaves;
+            _stone = new Squares(1000f, rock); _leaves = new Squares(1000f, leaves);
+            var spots = new List<Vector2>();
+            for (int attempt = 0; attempt < 900 && spots.Count < 28; attempt++)
             {
-                var p = new Vector2(next(-92f, 92f), next(-46f, 58f));
-                float radius = next(1.2f, 3.6f);
-                if (Edge(p) < radius + 1.5f || spots.Any(s => Vector2.Distance(new Vector2(s.x, s.z), p) < 8f)) continue;
+                var p = new Vector2(Next(-MapLayout.HalfWidth - 12f, MapLayout.HalfWidth + 12f), Next(-MapLayout.HalfHeight + 2f, MapLayout.HalfHeight + 10f));
+                float radius = Next(1.0f, 3.2f), y = Next(-6f, -2f);
+                if (Edge(p) < radius + 1.8f || spots.Any(s => Vector2.Distance(s, p) < 8f)) continue;
                 if (MapLayout.Bridges.Any(b => Vec2.DistanceToSegment(new Vec2(p.x, p.y), b.Span.A, b.Span.B) < radius + 3.5f)) continue;
-                float y = next(-5f, -1.2f);
-                spots.Add(new Vector3(p.x, y, p.y));
-                kit.Transform = Matrix4x4.TRS(new Vector3(p.x, y, p.y), Quaternion.Euler(0f, next(0f, 360f), 0f), Vector3.one);
-                kit.Prism(8, radius * 0.96f, radius, -0.35f, 0f, Palette.Grass);
-                kit.Prism(8, radius * 0.6f, radius * 0.96f, -radius * 0.9f, -0.35f, Palette.Cliff, 0f, false);
-                kit.Prism(8, 0f, radius * 0.6f, -radius * 2f, -radius * 0.9f, Palette.CliffDeep, 0f, false);
-                place(radius > 2.2f ? "Tree_3_A" : "Bush_1_D", p, y, next(0.7f, 1f));
-                place("Rock_3_E", p + new Vector2(radius * 0.5f, radius * 0.2f), y, next(0.8f, 1.3f));
-                place("Bush_1_E", p - new Vector2(radius * 0.4f, radius * 0.4f), y, 1f);
+                spots.Add(p);
+                rock.Boulder(new Vector3(p.x, y - radius * 0.35f, p.y), new Vector3(radius, radius * 0.5f, radius), _random, PropMesh.Cliff, 1f, Color.white, 16);
+                rock.Boulder(new Vector3(p.x + 0.1f, y - radius * 0.9f, p.y), new Vector3(radius * 0.7f, radius * 1.1f, radius * 0.66f), _random, PropMesh.Cliff, 0f, Color.white * 0.8f, 13);
+                leaves.Leaves(new Vector3(p.x - radius * 0.3f, y + 0.35f, p.y), radius * 0.45f, new Vector3(p.x, y, p.y), 14, _random, LeafDark[0], LeafLight[spots.Count % 3], 0.1f);
             }
-            return Spawn(world, "Islets", Save(kit.Build("islets"), "islets"), VertexMaterial("Islets", Color.white, 0.25f), false).transform;
+            (_stone, _leaves) = (stones, bushes);
+            var root = Child(world, "Islets");
+            Spawn(root, "Rock", Save(rock.Build("islets"), "islets"), RockMaterial(), false);
+            Spawn(root, "Leaves", Save(leaves.Build("islet_leaves"), "islet_leaves"), LeafMaterial("Leaves", 0f), false);
         }
 
         // ---- Structures --------------------------------------------------------------------
@@ -441,106 +404,72 @@ namespace Emberveil.EditorTools
         static void Banner(MeshKit cloth, Matrix4x4 place, float width, float top, float bottom, float lean)
         {
             cloth.Transform = place;
-            float half = width / 2f, tip = bottom - width * 0.45f;
-            Vector3 P(float z, float y) => new Vector3(lean * (top - y) / Mathf.Max(0.01f, top - tip), y, z);
-            Vector3 a = P(-half, top), b = P(half, top), c = P(half, bottom), d = P(-half, bottom), e = P(0f, tip);
-            Color light = Color.white, shade = new Color(0.72f, 0.72f, 0.72f);
-            cloth.Quad(a, b, c, d, light); cloth.Triangle(d, c, e, shade);
-            cloth.Quad(b, a, d, c, light); cloth.Triangle(c, d, e, shade);
+            cloth.Hang = p => Mathf.InverseLerp(top, bottom - width * 0.4f, p.y);
+            // Hanging folds: strips that bend in and out, each lit a little differently, with a dark hem and a torn end.
+            const int strips = 6, rows = 4;
+            float half = width / 2f;
+            Vector3 P(int i, int k)
+            {
+                float u = i / (float)strips, end = bottom - width * (0.42f - Mathf.Abs(u - 0.5f) * 0.75f) - (i % 2 == 0 ? 0f : width * 0.10f), y = Mathf.Lerp(top, end, k / (float)rows);
+                return new Vector3(lean * (top - y) / Mathf.Max(0.01f, top - bottom) + (i % 2 == 0 ? 0.045f : -0.02f) * (0.4f + k * 0.25f), y, Mathf.Lerp(-half, half, u));
+            }
+            for (int i = 0; i < strips; i++)
+                for (int k = 0; k < rows; k++)
+                {
+                    float tone = (i % 2 == 0 ? 0.92f : 0.60f) * Mathf.Lerp(1f, 0.72f, k / (float)rows);
+                    if (i == 0 || i == strips - 1) tone *= 0.55f;
+                    var shade = new Color(tone, tone, tone);
+                    cloth.Quad(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), shade); cloth.Quad(P(i + 1, k), P(i, k), P(i, k + 1), P(i + 1, k + 1), shade);
+                }
+            cloth.Hang = null;
         }
 
         static void BuildStructures()
         {
-            var tower = new MeshKit { GroundShade = 1.7f };
-            var cloth = new MeshKit();
+            _random = new System.Random(3);
             var gem = new MeshKit();
-            tower.Prism(8, 1.95f, 1.85f, 0f, 0.28f, Dark);
-            tower.Prism(8, 1.65f, 1.5f, 0.28f, 0.62f, Mid);
-            tower.Prism(8, 1.18f, 0.86f, 0.62f, 2.75f, Light, 0.5f);
-            tower.Prism(8, 0.98f, 0.98f, 1.62f, 1.78f, Trim, 0.5f);
-            tower.Prism(8, 0.9f, 1.34f, 2.75f, 3.1f, Mid, 0.5f);
-            tower.Hoop(8, 1.16f, 1.40f, 3.1f, 3.24f, Trim, 22.5f, 382.5f);
-            tower.Prism(8, 1.16f, 1.16f, 3.1f, 3.14f, Dark, 0.5f);
-            tower.Prism(6, 0.46f, 0.28f, 3.14f, 3.55f, Mid);
-            for (int i = 0; i < 4; i++)
-            {
-                tower.Transform = Around(i * 90f + 45f);
-                tower.Box(new Vector3(1.22f, 0.95f, 0f), new Vector3(0.55f, 1.5f, 0.5f), Mid);
-                tower.Transform *= Matrix4x4.TRS(new Vector3(1.22f, 1.7f, 0f), Quaternion.identity, Vector3.one);
-                tower.Prism(4, 0.38f, 0f, 0f, 0.42f, Trim, 0.5f);
-                tower.Transform = Around(i * 90f + 45f) * Matrix4x4.TRS(new Vector3(1.26f, 3.2f, 0f), Quaternion.Euler(0f, 0f, 12f), Vector3.one);
-                tower.Prism(4, 0.24f, 0.03f, 0f, 1.15f, Light, 0.5f);
-                Banner(cloth, Around(i * 90f) * Matrix4x4.Translate(new Vector3(1.24f, 0f, 0f)), 0.62f, 2.98f, 1.75f, 0.12f);
-            }
-            gem.Crystal(6, 0.60f, -0.62f, 0f, 0.95f, Color.white);
+            Jewel(gem, 0.50f, 1.0f);
             Orbiters(gem, 3, 1.02f, 0.15f, 0.05f);
-            SaveStructure("tower", tower, cloth, gem, 4.5f);
+            var (body, cloth) = Keep(1f, 4, 5);
+            SaveStructure("tower", body, cloth, gem, 4.35f);
 
-            var guardian = new MeshKit { GroundShade = 2.1f };
-            cloth = new MeshKit(); gem = new MeshKit();
-            guardian.Prism(10, 2.5f, 2.35f, 0f, 0.3f, Dark);
-            guardian.Prism(10, 2.1f, 1.95f, 0.3f, 0.7f, Mid);
-            guardian.Prism(6, 1.5f, 1.08f, 0.7f, 3.4f, Light);
-            guardian.Prism(6, 1.32f, 1.32f, 1.9f, 2.1f, Trim);
-            guardian.Prism(6, 1.12f, 1.72f, 3.4f, 3.85f, Mid);
-            guardian.Hoop(6, 1.5f, 1.8f, 3.85f, 4.02f, Trim);
-            guardian.Prism(6, 1.5f, 1.5f, 3.85f, 3.9f, Dark);
-            guardian.Prism(6, 0.6f, 0.36f, 3.9f, 4.4f, Mid);
-            for (int i = 0; i < 6; i++)
-            {
-                guardian.Transform = Around(i * 60f);
-                guardian.Box(new Vector3(1.62f, 1.15f, 0f), new Vector3(0.5f, 1.9f, 0.5f), Mid);
-                guardian.Transform *= Matrix4x4.Translate(new Vector3(1.62f, 2.1f, 0f));
-                guardian.Prism(4, 0.36f, 0f, 0f, 0.5f, Trim, 0.5f);
-                guardian.Transform = Around(i * 60f) * Matrix4x4.TRS(new Vector3(1.64f, 3.95f, 0f), Quaternion.Euler(0f, 0f, -16f), Vector3.one);
-                guardian.Prism(4, 0.28f, 0.02f, 0f, 1.7f, Light, 0.5f);
-                Banner(cloth, Around(i * 60f + 30f) * Matrix4x4.Translate(new Vector3(1.5f, 0f, 0f)), 0.74f, 3.6f, 2.1f, 0.16f);
-            }
-            gem.Crystal(6, 0.78f, -0.8f, 0f, 1.25f, Color.white);
+            gem = new MeshKit();
+            Jewel(gem, 0.64f, 1.32f);
             Orbiters(gem, 4, 1.4f, 0.19f, 0f);
-            SaveStructure("guardian", guardian, cloth, gem, 5.5f);
+            (body, cloth) = Keep(1.27f, 6, 5);
+            SaveStructure("guardian", body, cloth, gem, 5.45f);
 
-            // The Core: a stepped dais, six leaning spires and a great crystal held inside turning hoops.
-            var core = new MeshKit { GroundShade = 1.4f };
-            cloth = new MeshKit(); gem = new MeshKit();
-            core.Prism(12, 3.7f, 3.55f, 0f, 0.26f, Dark);
-            core.Prism(12, 3.1f, 2.95f, 0.26f, 0.56f, Mid);
-            core.Hoop(12, 2.35f, 2.6f, 0.56f, 0.72f, Trim);
-            core.Prism(12, 2.36f, 2.36f, 0.56f, 0.6f, Dark);
-            core.Prism(12, 1.5f, 1.1f, 0.6f, 1.15f, Mid);
-            core.Hoop(12, 0.8f, 1.16f, 1.15f, 1.3f, Trim);
-            for (int i = 0; i < 6; i++)
-            {
-                // Each spire bends inward halfway up, like a claw holding the crystal.
-                Matrix4x4 foot = Around(i * 60f + 30f) * Matrix4x4.TRS(new Vector3(2.75f, 0.4f, 0f), Quaternion.Euler(0f, 0f, -10f), Vector3.one);
-                core.Transform = foot;
-                core.Prism(4, 0.56f, 0.40f, 0f, 1.9f, Light, 0.5f);
-                core.Prism(4, 0.50f, 0.50f, 1.72f, 1.92f, Trim, 0.5f);
-                core.Transform = foot * Matrix4x4.TRS(new Vector3(0f, 1.9f, 0f), Quaternion.Euler(0f, 0f, 34f), Vector3.one);
-                core.Prism(4, 0.40f, 0.03f, 0f, 2.3f, Light, 0.5f);
-                Banner(cloth, foot * Matrix4x4.Translate(new Vector3(0.46f, 0f, 0f)), 0.52f, 1.7f, 0.75f, 0.05f);
-            }
-            gem.Crystal(6, 1.15f, -1.5f, 0f, 2.0f, Color.white);
+            gem = new MeshKit();
+            Jewel(gem, 0.95f, 2.1f);
             Orbiters(gem, 6, 1.75f, 0.17f, -0.15f);
             gem.Transform = Matrix4x4.Rotate(Quaternion.Euler(14f, 0f, 8f));
             gem.Hoop(20, 2.0f, 2.13f, -0.06f, 0.06f, new Color(0.9f, 0.9f, 0.9f), 0f, 300f);
             gem.Transform = Matrix4x4.Rotate(Quaternion.Euler(-20f, 0f, 24f));
             gem.Hoop(20, 1.55f, 1.64f, -0.05f, 0.05f, new Color(0.8f, 0.8f, 0.8f), 60f, 330f);
-            SaveStructure("core", core, cloth, gem, 3.5f);
+            (body, cloth) = Heart();
+            SaveStructure("core", body, cloth, gem, 3.5f);
 
             // The stand heroes pose on in the hero select.
-            var stand = new MeshKit { GroundShade = 0.3f };
-            stand.Prism(16, 2.0f, 1.9f, 0f, 0.16f, Dark);
-            stand.Prism(16, 1.65f, 1.55f, 0.16f, 0.34f, Mid);
-            stand.Hoop(16, 1.30f, 1.55f, 0.34f, 0.40f, Trim);
-            stand.Prism(16, 1.32f, 1.30f, 0.34f, 0.36f, Light);
+            var stand = new PropMesh();
+            Course(stand, 2.02f, -0.06f, 0.24f, 0.6f, 16, 0f, PaleStone * 0.85f, 0.30f);
+            Course(stand, 1.68f, 0.16f, 0.19f, 0.5f, 14, 9f, PaleStone, 0f);
+            for (int i = 0; i < 20; i++) Bronze(stand, i * 18f, 1.42f, 0.35f, new Vector3(0.45f, 0.08f, 0.12f));
+            stand.Column(new Vector3(0f, 0.36f, 0f), 1.42f, 2.4f, 0.3f, 20, 0f, PaleStone * 0.92f, PropMesh.Slab, 0f);
             var shine = new MeshKit();
             shine.Hoop(24, 1.68f, 1.78f, 0.15f, 0.20f, Color.white);
             var root = new GameObject("pedestal");
-            Spawn(root.transform, "Body", Save(stand.Build("pedestal"), "pedestal"), VertexMaterial("Structure", Color.white, 0.35f), false);
+            Spawn(root.transform, "Body", Save(stand.Build("pedestal"), "pedestal"), RockMaterial(), false);
             Spawn(root.transform, "Shine", Save(shine.Build("pedestal_shine"), "pedestal_shine"), VertexMaterial("Lamp", Color.white, 0f, Palette.Ember * 1.5f), false);
             PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "pedestal.prefab");
             Object.DestroyImmediate(root);
+        }
+
+        /// <summary>A cut crystal: a short shaft between two points.</summary>
+        static void Jewel(MeshKit gem, float radius, float height)
+        {
+            gem.Prism(6, 0f, radius, -height * 0.85f, -height * 0.16f, Color.white, 0f, false);
+            gem.Prism(6, radius, radius * 0.92f, -height * 0.16f, height * 0.28f, Color.white, 0f, false);
+            gem.Prism(6, radius * 0.92f, 0f, height * 0.28f, height, Color.white, 0f, false);
         }
 
         /// <summary>Small shards that circle with the main crystal.</summary>
@@ -554,13 +483,40 @@ namespace Emberveil.EditorTools
             gem.Transform = Matrix4x4.identity;
         }
 
-        static void SaveStructure(string name, MeshKit body, MeshKit cloth, MeshKit gem, float crystalHeight)
+        /// <summary>
+        /// Finds the single stones of a building and tells each corner the middle of its stone and a number of its own, so the shader can let
+        /// them fall apart. Whatever stands in the middle and is taller than a stone is filling: it only sinks away.
+        /// </summary>
+        static Mesh Loose(Mesh mesh)
+        {
+            Vector3[] points = mesh.vertices; int[] triangles = mesh.triangles;
+            var owner = Enumerable.Range(0, points.Length).ToArray();
+            int Find(int i) { while (owner[i] != i) i = owner[i] = owner[owner[i]]; return i; }
+            var same = new Dictionary<Vector3Int, int>();
+            for (int i = 0; i < points.Length; i++)
+            {
+                var key = Vector3Int.RoundToInt(points[i] * 2000f);
+                if (same.TryGetValue(key, out int first)) owner[Find(i)] = Find(first); else same[key] = i;
+            }
+            for (int i = 0; i < triangles.Length; i += 3) { owner[Find(triangles[i + 1])] = Find(triangles[i]); owner[Find(triangles[i + 2])] = Find(triangles[i]); }
+            var bounds = new Dictionary<int, Bounds>();
+            for (int i = 0; i < points.Length; i++) { int stone = Find(i); if (bounds.TryGetValue(stone, out var b)) { b.Encapsulate(points[i]); bounds[stone] = b; } else bounds[stone] = new Bounds(points[i], Vector3.zero); }
+            var random = new System.Random(points.Length);
+            var number = bounds.ToDictionary(b => b.Key, b => b.Value.size.x > 1.5f && b.Value.size.z > 1.5f ? -1f : (float)random.NextDouble());
+            var pieces = new List<Vector4>();
+            for (int i = 0; i < points.Length; i++) { int stone = Find(i); Vector3 c = bounds[stone].center; pieces.Add(new Vector4(c.x, c.y, c.z, number[stone])); }
+            mesh.SetUVs(1, pieces);
+            Debug.Log($"{mesh.name}: {bounds.Count} stones, {number.Count(n => n.Value < 0f)} of them filling");
+            return mesh;
+        }
+
+        static void SaveStructure(string name, PropMesh body, MeshKit cloth, MeshKit gem, float crystalHeight)
         {
             var root = new GameObject(name);
-            Spawn(root.transform, "Body", Save(body.Build(name), name), VertexMaterial("Structure", Color.white, 0.35f), false);
+            Spawn(root.transform, "Body", Save(Loose(body.Build(name)), name), Material("Tower", "Emberveil/Rock", m => { m.SetFloat("_Bump", 1f); m.SetFloat("_Breaks", 1f); m.EnableKeyword("_BREAKS"); }), false);
             // Units tint anything using a material whose name starts with "Team" in their own colour.
-            Spawn(root.transform, "Banners", Save(cloth.Build(name + "_cloth"), name + "_cloth"), VertexMaterial("TeamCloth", Color.white, 0.2f), false);
-            var crystal = Spawn(root.transform, "Crystal", Save(gem.Build(name + "_crystal"), name + "_crystal"), VertexMaterial("Crystal", Color.white, 1.2f), false);
+            Spawn(root.transform, "Banners", Save(cloth.Build(name + "_cloth"), name + "_cloth"), ClothMaterial("TeamCloth", Color.white), false);
+            var crystal = Spawn(root.transform, "Crystal", Save(gem.Build(name + "_crystal"), name + "_crystal"), Material("Crystal", "Emberveil/Crystal", _ => { }), false);
             crystal.transform.localPosition = new Vector3(0f, crystalHeight, 0f);
             PrefabUtility.SaveAsPrefabAsset(root, Prefabs + name + ".prefab");
             Object.DestroyImmediate(root);
@@ -575,9 +531,9 @@ namespace Emberveil.EditorTools
             var spots = new List<Vector2>();
             for (int attempt = 0; attempt < 9000; attempt++)
             {
-                var p = new Vector2((float)random.NextDouble() * 156f - 78f, (float)random.NextDouble() * 88f - 44f);
+                var p = new Vector2(((float)random.NextDouble() * 2f - 1f) * MapLayout.HalfWidth, ((float)random.NextDouble() * 2f - 1f) * MapLayout.HalfHeight);
                 float edge = Edge(p);
-                if (edge > -0.45f || edge < -1.0f || spots.Any(s => Vector2.Distance(s, p) < 10.5f)) continue;
+                if (edge > -0.45f || edge < -1.0f || AtMaw(p) || spots.Any(s => Vector2.Distance(s, p) < 10.5f)) continue;
                 var v = new Vec2(p.x, p.y);
                 float lane = Enumerable.Range(0, MapLayout.LaneCount).Min(l => MapLayout.DistanceToLane(v, l));
                 if (lane > 7f || MapLayout.Bridges.Any(b => Vec2.DistanceToSegment(v, b.Span.A, b.Span.B) < 3f)) continue;
@@ -622,16 +578,15 @@ namespace Emberveil.EditorTools
             float Next(float a, float b) => a + (float)random.NextDouble() * (b - a);
             var kit = new MeshKit();
             Color[] west = { new Color(0.98f, 0.72f, 0.80f), new Color(0.97f, 0.94f, 0.98f), new Color(0.66f, 0.72f, 1f) }, east = { new Color(1f, 0.78f, 0.35f), new Color(1f, 0.55f, 0.38f), new Color(1f, 0.93f, 0.78f) };
-            for (int drift = 0; drift < 400; drift++)
+            for (int drift = 0; drift < 620; drift++)
             {
-                var center = new Vector2(Next(-78f, 78f), Next(-42f, 42f));
+                var center = new Vector2(Next(-MapLayout.HalfWidth, MapLayout.HalfWidth), Next(-MapLayout.HalfHeight, MapLayout.HalfHeight));
                 Color color = (center.x + Next(-18f, 18f) < 0f ? west : east)[random.Next(3)];
                 for (int i = random.Next(3, 8); i > 0; i--)
                 {
                     Vector2 p = center + new Vector2(Next(-1.3f, 1.3f), Next(-1.3f, 1.3f));
-                    Color mask = Masks(p);
-                    if (Edge(p) > -0.4f || mask.r > 0.25f || mask.g > 0.1f) continue;
-                    kit.Transform = Matrix4x4.TRS(new Vector3(p.x, Next(0.12f, 0.26f), p.y), Quaternion.Euler(Next(-22f, 4f), Next(0f, 360f), 0f), Vector3.one * Next(0.8f, 1.3f));
+                    if (Edge(p) > -0.4f || Paved(p) > 0.25f || WallDistance(p) < 0.1f || GroundHeight.At(p.x, p.y) < -0.4f || !IsFloor(p)) continue;
+                    kit.Transform = Matrix4x4.TRS(Ground(p, Next(0.12f, 0.26f)), Quaternion.Euler(Next(-22f, 4f), Next(0f, 360f), 0f), Vector3.one * Next(0.5f, 0.85f));
                     for (int petal = 0; petal < 5; petal++)
                     {
                         float a = petal * 72f * Mathf.Deg2Rad, w = 0.5f;
@@ -690,9 +645,15 @@ namespace Emberveil.EditorTools
             foreach (string file in Directory.GetFiles(Generated, "*.asset"))
             {
                 string name = Path.GetFileName(file);
-                if ((name.StartsWith("ground_") || name.StartsWith("nature_")) && !Saved.Contains(Generated + name)) AssetDatabase.DeleteAsset(Generated + name);
+                if ((name.StartsWith("ground_") || name.StartsWith("nature_") || name.StartsWith("walls_") || name.StartsWith("scene_")) && !Saved.Contains(Generated + name)) AssetDatabase.DeleteAsset(Generated + name);
             }
         }
+
+        /// <summary>Cloth that moves in the wind of the map.</summary>
+        static Material ClothMaterial(string name, Color tint) => Material(name, "Emberveil/Stylized", m =>
+        {
+            m.SetColor("_BaseColor", tint); m.SetFloat("_Rim", 0.2f); m.SetFloat("_Wind", 1f); m.SetFloat("_VertexTint", 1f); m.EnableKeyword("_VERTEX_TINT");
+        });
 
         static Material VertexMaterial(string name, Color tint, float rim, Color emission = default) => Material(name, "Emberveil/Stylized", m =>
         {
@@ -705,6 +666,10 @@ namespace Emberveil.EditorTools
             string path = $"{Art}Materials/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null) { material = new Material(Shader.Find(shader)); AssetDatabase.CreateAsset(material, path); }
+            // Start from the shader's own defaults. A saved material would keep old values and pull unused pictures into the app.
+            var fresh = new Material(Shader.Find(shader)) { name = name };
+            EditorUtility.CopySerialized(fresh, material);
+            Object.DestroyImmediate(fresh);
             setup(material);
             EditorUtility.SetDirty(material);
             return material;

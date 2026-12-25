@@ -13,7 +13,7 @@ namespace Emberveil
     {
         public enum Screen { Title, Select, Match, Ending, Results }
 
-        static readonly Vector3 Stage = new Vector3(-60f, 0f, -3f);
+        static readonly Vector3 Stage = UnitView.Flat(MapLayout.BasePosition(0) + new Vec2(2f, -3f));
 
         public Screen Current { get; private set; }
         public MatchRunner Runner { get; private set; }
@@ -32,6 +32,11 @@ namespace Emberveil
 
         /// <summary>When set before a match starts, a bot plays the hero on screen.</summary>
         public bool Autopilot;
+
+        /// <summary>Menus and the pause hardly move, so more pictures a second than this would only warm the phone.</summary>
+        const int MenuFrameRate = 60;
+        bool _playing;
+        int FrameRate => _playing ? SaveData.Current.frameRate : Mathf.Min(SaveData.Current.frameRate, MenuFrameRate);
 
         void Awake()
         {
@@ -111,7 +116,10 @@ namespace Emberveil
 
         void Update()
         {
+            bool playing = Current == Screen.Ending || (Current == Screen.Match && !Runner.Paused);
+            if (playing != _playing) { _playing = playing; Application.targetFrameRate = FrameRate; }
             if (Current == Screen.Match) Sfx.Listener = _rig.Focus;
+            if (Current == Screen.Match && Runner.Sim != null) Ambience.Hear(_rig.Focus, Runner.Sim.Nav.Phase == 1, Time.deltaTime); else Ambience.Hush();
             if (Current == Screen.Title) _rig.Pose(new Vector3(Mathf.Sin(Time.time * 0.045f) * 26f, 15f, -19f), new Vector3(Mathf.Sin(Time.time * 0.045f) * 26f + 5f, 0f, 1.5f), 42f);
             if (Current == Screen.Select && _display != null)
             {
@@ -204,7 +212,7 @@ namespace Emberveil
             Runner.Begin(new MatchConfig { Seed = Random.Range(1, 1000000), PlayerSlot = _hero, Autopilot = Autopilot, BotLevels = new[] { BotLevel.Normal, (BotLevel)save.difficulty } });
             ShowHud(true);
             Hud.Begin();
-            if (!save.tutorialDone) _tutorial.Begin();
+            _tutorial.Begin(!save.tutorialDone);
             Sfx.Music("music_battle");
         }
 
@@ -241,7 +249,7 @@ namespace Emberveil
             ShowHud(false);
             _tutorial.Stop();
             Sfx.Music(null);
-            Vector3 core = UnitView.Flat(MapLayout.CorePosition(1 - winner));
+            Vector3 core = GroundHeight.Place(MapLayout.CorePosition(1 - winner));
             _rig.Pose(core + new Vector3(0f, 14f, -15f), core + Vector3.up * 1.5f, 40f);
             Time.timeScale = 0.4f;
             yield return new WaitForSecondsRealtime(1.8f);
@@ -255,7 +263,7 @@ namespace Emberveil
         void ApplySettings()
         {
             SaveData s = SaveData.Current;
-            GraphicsTier.Apply(s.quality, s.frameRate);
+            GraphicsTier.Apply(s.quality, FrameRate);
             Sfx.EffectsVolume = s.effects;
             Sfx.MusicVolume = s.music;
             _rig.ShakeEnabled = s.shake;

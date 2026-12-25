@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -8,6 +9,19 @@ namespace Emberveil.EditorTools
     public static class HeroImporter
     {
         public const string Source = "Assets/_Game/Art/Heroes/";
+
+        /// <summary>What shines on each model. Tools/hero3d/glow.py marks where.</summary>
+        static readonly Dictionary<string, Color> Glows = new Dictionary<string, Color>
+        {
+            ["boss"] = new Color(0.25f, 2.1f, 2.6f), ["shrine"] = new Color(0.2f, 2.3f, 1.9f), ["brakka"] = new Color(2.6f, 0.7f, 0.15f), ["ilyra"] = new Color(2.8f, 1.5f, 0.35f), ["tamsin"] = new Color(0.2f, 1.8f, 1.5f),
+            ["bellmace"] = new Color(3f, 1.1f, 0.25f), ["bellshield"] = new Color(3f, 1.1f, 0.25f), ["dagger"] = new Color(1.5f, 0.45f, 2.8f), ["staff"] = new Color(3.2f, 1.3f, 0.25f), ["bow"] = new Color(0.2f, 2f, 1.6f), ["axe"] = new Color(3f, 1.1f, 0.25f), ["camp"] = new Color(3f, 1.4f, 0.25f), ["camp_young"] = new Color(1.2f, 2.6f, 0.5f), ["camp_elder"] = new Color(4.5f, 0.9f, 0.15f),
+        };
+        /// <summary>Strongly painted bodies need less colour and light than the shader gives, or their hats and skin turn flat.</summary>
+        static readonly Dictionary<string, (float vivid, float top)> Colour = new Dictionary<string, (float, float)>
+        {
+            ["ilyra"] = (1.08f, 1.75f), ["brakka"] = (1.15f, 2.1f), ["tamsin"] = (1.12f, 2f), ["camp"] = (1.35f, 2.5f), ["camp_young"] = (1.6f, 2.9f), ["camp_elder"] = (1.25f, 2.2f),
+        };
+        static readonly string[] Weapons = { "bellmace", "bellshield", "dagger", "staff", "bow", "axe", "minionblade", "minionstaff" };
 
         public sealed class Body
         {
@@ -49,7 +63,8 @@ namespace Emberveil.EditorTools
             return body;
         }
 
-        public static Material Material(string name)
+        /// <param name="shape">The model whose surface it shares, if it is only another paint job.</param>
+        public static Material Material(string name, string shape = null)
         {
             string path = $"Assets/_Game/Art/Materials/Characters/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -57,30 +72,21 @@ namespace Emberveil.EditorTools
             material.shader = Shader.Find("Emberveil/Hero");
             material.SetColor("_BaseColor", Color.white);
             material.SetTexture("_BaseMap", Texture(name + "_color", true, false));
-            material.SetTexture("_DetailMap", Texture(name + "_normal", false, true));
-            material.SetTexture("_MaskMap", Texture(name + "_mask", false, false));
+            material.SetTexture("_DetailMap", Texture((shape ?? name) + "_normal", false, true));
+            material.SetTexture("_MaskMap", Texture((shape ?? name) + "_mask", false, false));
             material.SetFloat("_Rim", 0.7f);
+            if (Colour.TryGetValue(name, out var c)) { material.SetFloat("_Vivid", c.vivid); material.SetFloat("_TopLight", c.top); }
+            if (Glows.TryGetValue(name, out Color glow)) material.SetColor("_GlowColor", glow);
+            // Weapons swing through every height, so they are lit evenly instead of from head to feet.
+            if (System.Array.IndexOf(Weapons, name) >= 0) { material.SetFloat("_TopLight", 1.6f); material.SetFloat("_FootLight", 1.6f); material.SetFloat("_Vivid", name == "bellmace" ? 0.85f : 1.2f); }
             EditorUtility.SetDirty(material);
             return material;
         }
 
-        /// <summary>The pack's weapons with a metal finish, so they sit beside the detailed heroes until those have weapons of their own.</summary>
-        public static Material WeaponMaterial(string texture)
-        {
-            string path = $"Assets/_Game/Art/Materials/Characters/metal_{texture}.mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null) { material = new Material(Shader.Find("Emberveil/Hero")); AssetDatabase.CreateAsset(material, path); }
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Game/Art/Textures/{texture}.png"));
-            material.SetTexture("_MaskMap", Texture("metal_mask", false, false));
-            material.SetColor("_BaseColor", new Color(0.62f, 0.57f, 0.52f));
-            material.SetFloat("_TopLight", 1f);
-            material.SetFloat("_FootLight", 1f);
-            material.SetFloat("_Rim", 0.7f);
-            EditorUtility.SetDirty(material);
-            return material;
-        }
+        /// <summary>Heroes are shown large in the menus, minions never are.</summary>
+        static int PhoneSize(string name) => name.StartsWith("minion") ? 512 : !name.EndsWith("_mask") && UnitLook.IsHero("Characters/" + name.Substring(0, name.LastIndexOf('_'))) ? 2048 : 1024;
 
-        static Texture2D Texture(string name, bool colour, bool detail)
+        public static Texture2D Texture(string name, bool colour, bool detail)
         {
             string path = $"{Source}{name}.png";
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
@@ -90,7 +96,7 @@ namespace Emberveil.EditorTools
             importer.mipmapEnabled = true;
             importer.anisoLevel = 2;
             importer.alphaIsTransparency = false;
-            importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 1024, format = detail ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6 });
+            importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = PhoneSize(name), format = detail ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6 });
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }

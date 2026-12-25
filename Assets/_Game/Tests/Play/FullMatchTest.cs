@@ -15,6 +15,7 @@ namespace Emberveil.Play.Tests
     public sealed class FullMatchTest
     {
         Touchscreen _screen;
+        Mouse _mouse;
         InputSettings.BackgroundBehavior _background;
         InputSettings.EditorInputBehaviorInPlayMode _editorInput;
         string _save;
@@ -29,12 +30,16 @@ namespace Emberveil.Play.Tests
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             _screen = InputSystem.AddDevice<Touchscreen>();
+            // The interface drops every touch when a mouse moves, so a hand on the real mouse would fail the test.
+            _mouse = Mouse.current;
+            if (_mouse != null) InputSystem.DisableDevice(_mouse);
         }
 
         [TearDown]
         public void TearDown()
         {
             InputSystem.RemoveDevice(_screen);
+            if (_mouse != null) InputSystem.EnableDevice(_mouse);
             InputSystem.settings.backgroundBehavior = _background;
             InputSystem.settings.editorInputBehaviorInPlayMode = _editorInput;
             JsonUtility.FromJsonOverwrite(_save, SaveData.Current);

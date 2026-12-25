@@ -68,6 +68,7 @@ namespace Emberveil.Sim
         {
             victim.Alive = false;
             victim.Hp = 0f;
+            if (victim.IsHero) PassBlessing(victim, source);
             victim.Buffs.Clear();
             victim.Windup = 0f;
             Emit(SimEventType.Death, source != null ? source.Id : -1, victim.Id, victim.Position);
@@ -154,13 +155,19 @@ namespace Emberveil.Sim
 
         void RewardMonster(Unit monster, Unit killer)
         {
-            _campRespawnAt[monster.CampIndex] = Time + (monster.Kind == UnitKind.Camp ? 55f : monster.Kind == UnitKind.Shrine ? 110f : 170f);
+            if (--_campLeft[monster.CampIndex] == 0)
+            {
+                _campRespawnAt[monster.CampIndex] = Time + (monster.Kind != UnitKind.Camp ? 170f : monster.Camp == CampKind.Elder ? 100f : 70f);
+                NoteCampTaken(monster, killer);
+            }
             if (killer == null) return;
             if (monster.Kind == UnitKind.Camp)
             {
-                AddGold(killer, 88f, true);
-                AddXp(killer, 105f);
-                Heal(killer, killer.Stats.Health * 0.08f);
+                bool pack = monster.Camp == CampKind.Pack, elder = monster.Camp == CampKind.Elder;
+                AddGold(killer, pack ? 42f : elder ? 110f : 88f, true);
+                AddXp(killer, pack ? 50f : elder ? 130f : 105f);
+                Heal(killer, killer.Stats.Health * (pack ? 0.04f : 0.08f));
+                if (elder) Bless(killer, BlessingTime);
                 return;
             }
 

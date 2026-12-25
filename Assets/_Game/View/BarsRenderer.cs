@@ -68,7 +68,7 @@ namespace Emberveil
             }
         }
 
-        float Height(UnitView view) => Vector3.Dot(view.Position + Vector3.up * view.Look.BarHeight, _up);
+        float Height(UnitView view) => Vector3.Dot(view.Position + Vector3.up * view.BarHeight, _up);
 
         void Draw(UnitView view)
         {
@@ -78,7 +78,7 @@ namespace Emberveil
             Color team = mine ? Palette.Heal : Palette.Team(u.Team);
             float width = u.IsHero ? 2.5f : u.Kind == UnitKind.Boss ? 4f : u.IsStructure ? 3f : u.IsMonster ? 2.2f : 0.92f;
             float height = u.IsHero ? 0.27f : u.IsStructure || u.Kind == UnitKind.Boss ? 0.24f : 0.085f;
-            _origin = view.Position + Vector3.up * view.Look.BarHeight + _up * view.BarLift;
+            _origin = view.Position + Vector3.up * view.BarHeight + _up * view.BarLift;
 
             float mana = u.IsHero ? 0.11f : 0f, edge = u.IsHero ? 0.055f : 0.028f;
             if (u.Kind == UnitKind.Minion) team = Color.Lerp(team, Palette.Ink, 0.22f);

@@ -6,11 +6,9 @@ namespace Emberveil.Sim
     /// <summary>Walkability grid for both bridge tides, with A* pathfinding. One instance per match.</summary>
     public sealed class NavGrid
     {
-        public const float CellSize = 1f;
-        const float Diagonal = 1.41421356f;
-
-        public readonly int Width, Height;
-        readonly bool[][] _ground = new bool[2][];
+        const float CellSize = MapGrid.CellSize, Diagonal = 1.41421356f;
+        static readonly int Width = MapGrid.Width, Height = MapGrid.Height;
+        static readonly bool[][] Ground = { Walkable(0), Walkable(1) };
 
         // Search buffers, reused between searches. A cell's data is valid only when its stamp matches.
         readonly float[] _cost, _priority;
@@ -23,35 +21,24 @@ namespace Emberveil.Sim
 
         public NavGrid()
         {
-            Width = (int)(MapLayout.HalfWidth * 2 / CellSize);
-            Height = (int)(MapLayout.HalfHeight * 2 / CellSize);
             int n = Width * Height;
-            for (int phase = 0; phase < 2; phase++)
-            {
-                _ground[phase] = new bool[n];
-                for (int i = 0; i < n; i++) _ground[phase][i] = MapLayout.IsGround(CenterOf(i), phase);
-            }
             _cost = new float[n]; _priority = new float[n]; _parent = new int[n];
             _stamp = new int[n]; _heap = new int[n]; _heapIndex = new int[n]; _closed = new bool[n];
         }
 
-        public Vec2 CenterOf(int index) => new Vec2(
-            (index % Width + 0.5f) * CellSize - MapLayout.HalfWidth,
-            (index / Width + 0.5f) * CellSize - MapLayout.HalfHeight);
-
-        int IndexOf(Vec2 p)
+        static bool[] Walkable(int phase)
         {
-            int x = (int)Math.Floor((p.X + MapLayout.HalfWidth) / CellSize);
-            int y = (int)Math.Floor((p.Y + MapLayout.HalfHeight) / CellSize);
-            return x < 0 || y < 0 || x >= Width || y >= Height ? -1 : y * Width + x;
+            var cells = new bool[Width * Height];
+            for (int i = 0; i < cells.Length; i++) cells[i] = MapGrid.KindOf(i, phase) == GroundKind.Floor;
+            return cells;
         }
 
         public bool IsWalkable(Vec2 p) => IsWalkable(p, Phase);
 
         public bool IsWalkable(Vec2 p, int phase)
         {
-            int i = IndexOf(p);
-            return i >= 0 && _ground[phase][i];
+            int i = MapGrid.IndexOf(p);
+            return i >= 0 && Ground[phase][i];
         }
 
         public bool HasLineOfWalk(Vec2 a, Vec2 b)
@@ -78,13 +65,13 @@ namespace Emberveil.Sim
         public Vec2 NearestWalkable(Vec2 p)
         {
             if (IsWalkable(p)) return p;
-            var ground = _ground[Phase];
+            var ground = Ground[Phase];
             float best = float.MaxValue;
             Vec2 result = p;
             for (int i = 0; i < ground.Length; i++)
             {
                 if (!ground[i]) continue;
-                Vec2 c = CenterOf(i);
+                Vec2 c = MapGrid.CenterOf(i);
                 float d = Vec2.SqrDistance(c, p);
                 if (d < best) { best = d; result = c; }
             }
@@ -99,8 +86,8 @@ namespace Emberveil.Sim
             goal = NearestWalkable(goal);
             if (HasLineOfWalk(start, goal)) { path.Add(goal); return true; }
 
-            int source = IndexOf(start), target = IndexOf(goal);
-            var ground = _ground[Phase];
+            int source = MapGrid.IndexOf(start), target = MapGrid.IndexOf(goal);
+            var ground = Ground[Phase];
             _search++;
             _heapCount = 0;
             Touch(source);
@@ -157,7 +144,7 @@ namespace Emberveil.Sim
 
         void BuildPath(int source, int target, Vec2 start, Vec2 goal, List<Vec2> path)
         {
-            for (int i = target; i != source; i = _parent[i]) path.Add(CenterOf(i));
+            for (int i = target; i != source; i = _parent[i]) path.Add(MapGrid.CenterOf(i));
             path.Reverse();
             path[path.Count - 1] = goal;
 

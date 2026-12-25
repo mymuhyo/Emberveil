@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: brakka
-  m_Shader: {fileID: 4800000, guid: 249fadc5d577b596e83597b8ab3a643e, type: 3}
+  m_Shader: {fileID: 4800000, guid: 0a35e31bab9c4f34792fb3825b587698, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -24,20 +24,36 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: a2f7898043099f145811af223bc019e5, type: 3}
+        m_Texture: {fileID: 2800000, guid: e0416d8b85ca68d8f8ce51358edb9142, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 2800000, guid: 1bb578096f9a4cdd294752307338afcc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 10ba76c29b62b3495a1d6b86627d9a18, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _DetailStrength: 1
     - _Dissolve: 0
+    - _FootLight: 1.15
     - _Mark: 0
     - _Rim: 0.7
+    - _Shine: 1
+    - _Tall: 2.55
+    - _TopLight: 2.1
+    - _Veil: 0
     - _VertexTint: 0
+    - _Vivid: 1.15
     - _Wind: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Emission: {r: 0, g: 0, b: 0, a: 0}
     - _Flash: {r: 1, g: 1, b: 1, a: 0}
+    - _GlowColor: {r: 2.6, g: 0.7, b: 0.15, a: 1}
     - _TeamColor: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

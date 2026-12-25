@@ -16,6 +16,8 @@ namespace Emberveil
         readonly AudioSource[] _voices = new AudioSource[Voices];
         readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         readonly Dictionary<string, float> _lastPlayed = new Dictionary<string, float>();
+        readonly Dictionary<string, (AudioSource Source, float Goal)> _places = new Dictionary<string, (AudioSource, float)>();
+        readonly List<string> _placeNames = new List<string>();
         AudioSource _music, _oldMusic;
         string _track;
         int _next;
@@ -46,6 +48,27 @@ namespace Emberveil
         }
 
         public static void Ui(string name, float volume = 1f) { if (_instance != null) _instance.Play(name, volume, 0f, 0f, 0.03f); }
+
+        /// <summary>Sets how loud the endless sound of a place should be. It fades there slowly, and stops when nobody hears it.</summary>
+        public static void Place(string name, float volume)
+        {
+            if (_instance == null) return;
+            var places = _instance._places;
+            if (!places.TryGetValue(name, out var place))
+            {
+                if (volume <= 0f || !_instance._clips.TryGetValue(name, out var clip)) return;
+                place.Source = _instance.NewSource();
+                place.Source.loop = true;
+                place.Source.volume = 0f;
+                place.Source.clip = clip;
+                _instance._placeNames.Add(name);
+            }
+            place.Goal = volume;
+            places[name] = place;
+        }
+
+        /// <summary>A single sound at a place, softer than fights and anywhere from left to right.</summary>
+        public static void Far(string name, float volume, float pan) { if (_instance != null) _instance.Play(name, volume, pan, 0.08f, 1f); }
 
         public static void Music(string track)
         {
@@ -80,6 +103,13 @@ namespace Emberveil
             _music.volume = Mathf.MoveTowards(_music.volume, MusicVolume * 0.55f, step);
             _oldMusic.volume = Mathf.MoveTowards(_oldMusic.volume, 0f, step);
             if (_oldMusic.volume <= 0f && _oldMusic.isPlaying) _oldMusic.Stop();
+            foreach (string name in _placeNames)
+            {
+                var (source, goal) = _places[name];
+                source.volume = Mathf.MoveTowards(source.volume, goal * EffectsVolume, Time.unscaledDeltaTime * 0.35f);
+                if (source.volume > 0.004f) { if (!source.isPlaying) { source.time = Random.value * source.clip.length * 0.9f; source.Play(); } }
+                else if (source.isPlaying && goal <= 0f) source.Stop();
+            }
         }
     }
 }

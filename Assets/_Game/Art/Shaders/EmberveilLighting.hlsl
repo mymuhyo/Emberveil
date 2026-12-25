@@ -7,6 +7,7 @@
 // Set once per scene by WorldLook.
 half4 _EvShade;      // colour multiplied into shadowed areas
 half4 _EvRim;        // rim light colour
+half4 _EvCloudTint;  // day or night over the clouds
 half4 _EvHaze;       // colour of distant and low-lying haze, a = strength
 float4 _EvHazeRange; // x = start height, y = full height, z = start distance, w = full distance
 
@@ -15,6 +16,10 @@ float4 _EvLightPlaces[8];
 half4 _EvLightColors[8];
 float _EvLightCount;
 TEXTURE2D(_EvCloudMap); SAMPLER(sampler_EvCloudMap);
+float4 _EvTide;      // the change between day and night on its way: x = where its front stands, y = +1 or -1 for the way it runs, z = 1 while it runs
+half4 _EvTideBehind, _EvTideAhead, _EvTideGlow;   // what lies behind and ahead of the front is tinted by, and the light of the front
+TEXTURE2D(_EvFogMap); SAMPLER(sampler_EvFogMap);  // a = how unseen a place is, set by FogView
+half _EvFog;         // 1 while the player's team has fog
 
 #if defined(_EV_RICH) || defined(_EV_ULTRA)
     #define EV_RICH 1
@@ -50,12 +55,12 @@ half WideShadow(float3 positionWS)
     float4 at = TransformWorldToShadowCoord(positionWS);
     if (at.z <= 0.0 || at.z >= 1.0) return 1.0h;
     half sum = 0;
-    [unroll] for (int i = 0; i < 12; i++)
+    [unroll] for (int i = 0; i < 16; i++)
     {
-        float r = sqrt((i + 0.5) / 12.0) * 3.6, turn = i * 2.39996;
+        float r = sqrt((i + 0.5) / 16.0) * 5.0, turn = i * 2.39996;
         sum += SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, float3(at.xy + float2(cos(turn), sin(turn)) * r * _MainLightShadowmapSize.xy, at.z));
     }
-    return lerp(sum / 12.0h, 1.0h, GetMainLightShadowFade(positionWS));
+    return lerp(sum / 16.0h, 1.0h, GetMainLightShadowFade(positionWS));
     #else
     return 1.0h;
     #endif
@@ -129,12 +134,35 @@ half3 HeroLight(half3 albedo, half4 mask, float3 positionWS, half3 normalWS, hal
     return color;
 }
 
-half3 ApplyHaze(half3 color, float3 positionWS)
+// The light of day and night changes everywhere at once. This corrects it, so the change runs across the map as a wave with a bright front.
+half3 TideWave(half3 color, float2 xz)
+{
+    UNITY_BRANCH if (_EvTide.z < 0.5) return color;
+    float bend = (SAMPLE_TEXTURE2D_LOD(_EvCloudMap, sampler_EvCloudMap, xz * 0.013, 0).r - 0.5) * 16.0;
+    float past = (_EvTide.x - xz.x) * _EvTide.y + bend;
+    half front = exp2(-past * past * 0.10) + 0.35h * saturate(1.0 - past * 0.09) * step(0.0, past);
+    return color * lerp(_EvTideAhead.rgb, _EvTideBehind.rgb, smoothstep(-3.0, 3.0, past)) + _EvTideGlow.rgb * front * (color * 1.6h + 0.05h);
+}
+
+// Ground the player's team cannot see: less colour, a violet dusk over it, and a soft edge that drifts like mist. Never black.
+half3 Dusk(half3 color, float3 positionWS)
+{
+    UNITY_BRANCH if (_EvFog < 0.5h) return color;
+    float2 wisp = SAMPLE_TEXTURE2D_LOD(_EvCloudMap, sampler_EvCloudMap, positionWS.xz * 0.028 + _Time.y * float2(0.010, -0.006), 0).rg - 0.5;
+    half unseen = SAMPLE_TEXTURE2D_LOD(_EvFogMap, sampler_EvFogMap, (positionWS.xz + wisp * 5.0) * float2(0.5 / 88.0, 0.5 / 56.0) + 0.5, 0).a;
+    unseen = unseen * unseen * (3.0h - 2.0h * unseen);
+    half3 dusk = lerp(color, dot(color, half3(0.30h, 0.59h, 0.11h)).xxx, 0.42h) * half3(0.46h, 0.45h, 0.66h) + _EvHaze.rgb * (0.018h + 0.05h * saturate(wisp.x + 0.3));
+    return lerp(color, dusk, unseen);
+}
+
+half3 ClearHaze(half3 color, float3 positionWS)
 {
     half low = saturate((_EvHazeRange.x - positionWS.y) / max(0.01, _EvHazeRange.x - _EvHazeRange.y));
     half far = saturate((distance(positionWS, _WorldSpaceCameraPos) - _EvHazeRange.z) / max(0.01, _EvHazeRange.w - _EvHazeRange.z));
-    return lerp(color, _EvHaze.rgb, saturate(max(low, far * 0.6h)) * _EvHaze.a);
+    return TideWave(lerp(color, _EvHaze.rgb, saturate(max(low, far * 0.6h)) * _EvHaze.a), positionWS.xz);
 }
+
+half3 ApplyHaze(half3 color, float3 positionWS) { return Dusk(ClearHaze(color, positionWS), positionWS); }
 
 float EvHash(float2 p)
 {

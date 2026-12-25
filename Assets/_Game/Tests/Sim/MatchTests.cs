@@ -29,6 +29,23 @@ namespace Emberveil.Sim.Tests
         }
 
         [Test]
+        public void TheCoreStandsInTheMiddleOfItsPlazaAndMinionsStartClearOfIt()
+        {
+            for (int team = 0; team < 2; team++) Assert.AreEqual(0f, Vec2.Distance(MapLayout.BasePosition(team), MapLayout.CorePosition(team)), 0.01f);
+            var sim = Duel(Orrin, Orrin);
+            int waves = 0;
+            Run(sim, 100f, () =>
+            {
+                if (!sim.Events.Any(e => e.Type == SimEventType.WaveSpawn)) return;
+                waves++;
+                foreach (Unit minion in sim.Units.Where(u => u.Kind == UnitKind.Minion))
+                    foreach (Unit building in sim.Units.Where(u => u.IsStructure))
+                        Assert.GreaterOrEqual(Vec2.Distance(minion.Position, building.Position), minion.Radius + building.Radius - 0.1f, $"a {minion.Minion} minion of lane {minion.Lane} starts inside a {building.Kind}");
+            });
+            Assert.GreaterOrEqual(waves, 3, "the wave with the brute was not checked");
+        }
+
+        [Test]
         public void ArmourReducesDamage()
         {
             var sim = Duel(Tamsin, Orrin);
@@ -123,11 +140,13 @@ namespace Emberveil.Sim.Tests
         {
             var sim = Duel(Tamsin, Sable);
             Unit a = sim.Heroes[0], b = sim.Heroes[1];
-            void Place(Vec2 mine) { a.Position = mine; b.Position = MapLayout.Brush[4].Center; b.Input.Move = Vec2.Zero; }
-            Vec2 outside = MapLayout.Brush[4].Center + new Vec2(-4f, 0f);
+            // Beside Dawn's middle tower, so the bot in the brush does not dare to attack and give itself away.
+            Disc patch = MapLayout.Brush.First(d => MapLayout.DistanceToLane(d.Center, MapLayout.Middle) < 5f && d.Center.X < 0f);
+            void Place(Vec2 mine) { a.Position = mine; b.Position = patch.Center; b.Input.Move = Vec2.Zero; }
+            Vec2 outside = patch.Center + new Vec2(-4f, 0f);
             Run(sim, 0.4f, () => Place(outside));
             Assert.IsFalse(b.VisibleTo[0], "seen from outside the brush");
-            Run(sim, 0.4f, () => Place(MapLayout.Brush[4].Center + new Vec2(1f, 0f)));
+            Run(sim, 0.4f, () => Place(patch.Center + new Vec2(1f, 0f)));
             Assert.IsTrue(b.VisibleTo[0], "not seen from inside the same brush");
         }
 
@@ -140,11 +159,14 @@ namespace Emberveil.Sim.Tests
                 for (int phase = 0; phase < 2; phase++) Assert.IsTrue(MapLayout.IsGround(patch.Center, phase), $"brush {i} cannot be walked into");
                 var sim = Duel(Orrin, Tamsin);
                 Unit hider = sim.Heroes[0], hunter = sim.Heroes[1];
-                Vec2 hiding = patch.Center + new Vec2(0f, patch.Radius * 0.6f);
+                // Some patches lean on a wall, so the hunter comes from an open side.
+                Vec2 side = new[] { new Vec2(1f, 0f), new Vec2(-1f, 0f), new Vec2(0f, 1f), new Vec2(0f, -1f) }
+                    .First(d => MapLayout.IsGround(patch.Center + d * (patch.Radius + 1f), 0));
+                Vec2 hiding = patch.Center + new Vec2(-side.Y, side.X) * (patch.Radius * 0.6f);
                 void Hold()
                 {
                     hider.Position = hiding;
-                    hunter.Position = patch.Center + new Vec2(patch.Radius + 0.6f, 0f);
+                    hunter.Position = patch.Center + side * (patch.Radius + 0.6f);
                     hider.Input.Move = hunter.Input.Move = Vec2.Zero;
                     hunter.Input.Attack = true;
                 }
@@ -155,12 +177,35 @@ namespace Emberveil.Sim.Tests
                 Assert.AreEqual(0, hits, $"attacked while hidden in brush {i}");
 
                 // Fighting back gives the hider away, and only for a moment.
-                Run(sim, 1.5f, () => { Hold(); hider.Input.Attack = true; hider.Position = patch.Center + new Vec2(patch.Radius * 0.9f, 0f); });
+                Run(sim, 1.5f, () => { Hold(); hider.Input.Attack = true; hider.Position = patch.Center + side * (patch.Radius * 0.9f); });
                 Assert.IsFalse(sim.IsHidden(hider), $"attacking from brush {i} should reveal");
                 hider.Input.Attack = false;
                 Run(sim, 2f, Hold);
                 Assert.IsTrue(sim.IsHidden(hider), $"brush {i} does not hide again");
             }
+        }
+
+        [Test]
+        public void AttackingFromAboveGivesTheAttackerAway()
+        {
+            var sim = Duel(Tamsin, Orrin);
+            Unit archer = sim.Heroes[0], victim = sim.Heroes[1];
+            Hill hill = MapLayout.Hills[0];
+            void Hold()
+            {
+                archer.Position = hill.Center + new Vec2(-4f, 0f);
+                victim.Position = hill.Center + new Vec2(-8.5f, 0f);
+                victim.Input.Move = Vec2.Zero;
+                victim.Input.Attack = false;
+            }
+            Run(sim, 0.4f, Hold);
+            Assert.IsTrue(victim.VisibleTo[0], "the hill should see down");
+            Assert.IsFalse(archer.VisibleTo[1], "nobody should see up the hill");
+            Run(sim, 1f, () => { Hold(); archer.Input.Attack = true; });
+            Assert.IsTrue(archer.VisibleTo[1], "attacking should show the archer");
+            archer.Input.Attack = false;
+            Run(sim, 2.5f, Hold);
+            Assert.IsFalse(archer.VisibleTo[1], "and only for a moment");
         }
 
         [Test]
@@ -193,7 +238,7 @@ namespace Emberveil.Sim.Tests
             var sim = new MatchSim(new MatchConfig { Seed = 5 });
             while (sim.Time < MatchSim.FirstShiftAt - 0.05f) sim.Step();
             Unit a = sim.Heroes[0];
-            a.Position = new Vec2(-15f, 17.5f);
+            a.Position = new Vec2(-8.5f, 24f); // On a bridge that is about to go.
             Run(sim, 0.3f);
             Assert.AreEqual(1, sim.Nav.Phase);
             foreach (var u in sim.Units.Where(u => u.Alive && u.DashTime <= 0f)) Assert.IsTrue(sim.Nav.IsWalkable(u.Position), $"{u.Kind} at {u.Position}");
