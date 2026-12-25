@@ -75,6 +75,9 @@ namespace Emberveil.Play.Tests
             game.Menus.Play();
             yield return Until(() => game.Current == Game.Screen.Select, 5f, "hero select");
             game.ChooseHero(4);
+            yield return null;
+            Vector3 feet = Object.FindObjectsByType<UnitView>().Single().transform.position;
+            Assert.Greater(feet.y, GroundHeight.At(feet.x, feet.z), "The chosen hero stands in the floor");
             SaveData.Current.tutorialDone = true;
             game.Menus.StartMatch();
             yield return Until(() => game.Current == Game.Screen.Match, 5f, "the match");
