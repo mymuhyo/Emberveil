@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs the rule tests outside Unity: dotnet test Tools/simtests -->
+  <!-- It lives in Tools, not in Assets, so that Unity never imports it or its build output. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The C# version Unity compiles the rules with. -->
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Assets/_Game/Sim/**/*.cs" LinkBase="Sim" />
+    <Compile Include="../../Assets/_Game/Tests/Sim/**/*.cs" LinkBase="Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <!-- Stay on NUnit 3, like Unity's test framework: NUnit 4 drops Assert.AreEqual and the like. -->
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
+  </ItemGroup>
+
+</Project>

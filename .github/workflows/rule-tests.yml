@@ -1,0 +1,33 @@
+name: Rule tests
+
+# Tests the rules of the game (Assets/_Game/Sim) without Unity.
+# The Play Mode tests in Assets/_Game/Tests/Play need Unity and do not run here.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rule-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rule-tests:
+    name: Rule tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Only the code the tests need, not the models, textures and sounds.
+      - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            Assets/_Game/Sim
+            Assets/_Game/Tests/Sim
+            Tools/simtests
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      # Finding no tests counts as a failure, so a moved folder cannot pass unnoticed.
+      - run: dotnet test Tools/simtests -c Release --logger "console;verbosity=normal" -- RunConfiguration.TreatNoTestsAsError=true
